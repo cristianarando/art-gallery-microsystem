@@ -480,15 +480,23 @@ function rebuildWalkWaypoints(): void {
   waypoints = buildWalkWaypoints(hangings.slots, hallMetrics, isPortraitSmall());
 }
 
-function getNearestSlotIndex(cameraZ: number): number {
+function getNearestSlotIndex(pose: HallPose): number {
   const slots = hangings.slots;
   if (slots.length === 0) return 0;
+  const lx = Math.sin(pose.yaw);
+  const lz = -Math.cos(pose.yaw);
+
   let bestIdx = 0;
-  let bestDist = Infinity;
+  let bestScore = Infinity;
   for (let i = 0; i < slots.length; i++) {
-    const dist = Math.abs(slots[i].anchorZ - cameraZ);
-    if (dist < bestDist) {
-      bestDist = dist;
+    const s = slots[i];
+    const dx = s.anchorX - pose.x;
+    const dz = s.anchorZ - pose.z;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    const dot = (dx * lx + dz * lz) / dist;
+    const score = dist - 3.6 * dot;
+    if (score < bestScore) {
+      bestScore = score;
       bestIdx = i;
     }
   }
@@ -620,7 +628,7 @@ function updateSpatialIndicators(pose: HallPose, force = false): void {
     );
   }
 
-  const activeIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(pose.z);
+  const activeIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(pose);
   if (!force && activeIdx === lastActiveHudIdx) return;
   lastActiveHudIdx = activeIdx;
 
@@ -702,7 +710,7 @@ function scheduleNextTourStop(): void {
   tourTimer = window.setTimeout(() => {
     const liveSlots = hangings.slots;
     if (!tourActive || liveSlots.length === 0 || viewMode !== 'gallery') return;
-    const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose.z);
+    const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose);
     const nextIdx = (curIdx + 1) % liveSlots.length;
     focusSlot(liveSlots[nextIdx], false);
     scheduleNextTourStop();
@@ -806,7 +814,7 @@ function stepGallery(direction: 1 | -1): void {
   stopGuidedTour();
   const slots = hangings.slots;
   if (slots.length === 0) return;
-  const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose.z);
+  const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose);
   const nextIdx = (curIdx + direction + slots.length) % slots.length;
   focusSlot(slots[nextIdx]);
 }

@@ -35,8 +35,8 @@ export function buildWalkWaypoints(
     const s = idx + 1;
     if (slot.wall === 'end') {
       const dist = portraitSmall
-        ? Math.max(5.2, slot.widthM * 2.25)
-        : Math.max(4.6, slot.widthM * 1.85);
+        ? Math.max(5.4, slot.widthM * 2.3)
+        : Math.max(5.8, slot.widthM * 2.35);
       waypoints.push({
         s,
         x: 0,
@@ -92,17 +92,18 @@ export function sampleWalkPose(waypoints: WalkWaypoint[], s: number): HallPose {
 
 export function getFocusPose(slot: ArtworkSlot, portraitSmall: boolean): HallPose {
   const dist = portraitSmall
-    ? clamp(Math.max(slot.heightM * 2.05, slot.widthM * 2.15), 3.55, 5.6)
-    : clamp(Math.max(slot.heightM * 1.68, slot.widthM * 1.38), 2.75, 4.8);
-  const y = portraitSmall ? slot.anchorY - 0.42 : slot.anchorY - 0.14;
+    ? clamp(Math.max(slot.heightM * 2.12, slot.widthM * 2.2), 3.7, 5.8)
+    : clamp(Math.max(slot.heightM * 1.76, slot.widthM * 1.44), 2.95, 4.95);
+  const y = portraitSmall ? slot.anchorY - 0.5 : slot.anchorY - 0.24;
+  const pitch = portraitSmall ? -0.045 : -0.055;
 
   if (slot.wall === 'left') {
-    return { x: slot.anchorX + dist, y, z: slot.anchorZ, yaw: -Math.PI / 2, pitch: 0 };
+    return { x: slot.anchorX + dist, y, z: slot.anchorZ, yaw: -Math.PI / 2, pitch };
   }
   if (slot.wall === 'right') {
-    return { x: slot.anchorX - dist, y, z: slot.anchorZ, yaw: Math.PI / 2, pitch: 0 };
+    return { x: slot.anchorX - dist, y, z: slot.anchorZ, yaw: Math.PI / 2, pitch };
   }
-  return { x: slot.anchorX, y, z: slot.anchorZ + dist, yaw: 0, pitch: 0 };
+  return { x: slot.anchorX, y, z: slot.anchorZ + dist, yaw: 0, pitch };
 }
 
 export function applyHallCameraPose(camera: THREE.PerspectiveCamera, pose: HallPose): void {

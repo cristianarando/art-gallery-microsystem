@@ -238,7 +238,7 @@ export class SpotlightRig {
         pl.distance = 14;
       }
       this.alcoveLight.color.setHex(0xffe2b2);
-      this.alcoveLight.intensity = 7.2;
+      this.alcoveLight.intensity = 12.0;
 
       for (const spot of this.spotPool) {
         spot.color.setHex(0xffe5b8);

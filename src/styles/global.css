@@ -535,7 +535,7 @@ body.room-nocturne .curator-pill {
 #veil {
   position: absolute;
   inset: 0;
-  background: var(--wall);
+  background: #F5F5F3;
   pointer-events: none;
   z-index: 5;
   opacity: 1;
@@ -543,7 +543,7 @@ body.room-nocturne .curator-pill {
 }
 
 body.room-nocturne #veil {
-  background: var(--noc-wall);
+  background: #10100F;
 }
 
 #veil.is-hidden {
@@ -950,10 +950,11 @@ body.room-nocturne .focus-bar__back {
 }
 
 .room-minimap {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: rgba(249, 248, 245, 0.84);
+  width: 78px;
+  height: 112px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(249, 248, 245, 0.86);
   backdrop-filter: blur(10px);
   border: 1px solid var(--ink-15);
   box-shadow: 0 10px 26px rgba(23, 22, 21, 0.08);
@@ -3069,8 +3070,8 @@ body.room-nocturne #pill {
   }
 
   .room-minimap {
-    width: 82px;
-    height: 82px;
+    width: 68px;
+    height: 98px;
   }
 
   .page__grid {

@@ -1,5 +1,24 @@
 import * as THREE from 'three';
-import { BACKUP_SHEET, getSheetCrop } from '../data/artworks';
+import { computeHallMetrics, GalleryArchitecture } from './room/architecture';
+import {
+  applyHallCameraPose,
+  buildWalkWaypoints,
+  getFocusPose,
+  getProjectedArtworkRect,
+  sampleWalkPose
+} from './room/camera';
+import { ArtworkHangingManager, SpotlightRig } from './room/hanging';
+import { ROOM_PALETTE } from './room/materials';
+import {
+  EYE_Y,
+  HALL_WIDTH,
+  TRACK_INSET,
+  type ArtworkSlot,
+  type HallMetrics,
+  type HallPose,
+  type RoomTheme,
+  type WalkWaypoint
+} from './room/types';
 import {
   FRAME_OPTIONS,
   SIZE_OPTIONS,
@@ -25,15 +44,8 @@ import type {
 } from '../types/gallery';
 
 /* ============================================================================
-   Constants & Media Queries
+   Media Queries & Storage Keys
    ============================================================================ */
-const R = 18;
-const RIN = 12.2;
-const H = 6.2;
-const PW = 1.38;
-const PH = (1.38 * 763) / 567;
-const PY = 1.95;
-
 const SMALL_MQ =
   '(max-width: 819px), (orientation: portrait) and (max-width: 1100px), (orientation: landscape) and (max-height: 500px)';
 const REDUCED_MQ = '(prefers-reduced-motion: reduce)';
@@ -42,26 +54,6 @@ const LS_BAG_KEY = 'aurelia_bag_v2';
 const LS_SAVED_KEY = 'aurelia_saved_v2';
 const LS_PROMO_KEY = 'aurelia_promo_v2';
 const LS_THEME_KEY = 'aurelia_room_theme_v4';
-
-type RoomTheme = 'daylight' | 'nocturne';
-
-interface Pose {
-  th: number;
-  r: number;
-  yaw: number;
-  y: number;
-  pitch: number;
-}
-
-interface PrintSlot {
-  index: number;
-  wall: 'outer' | 'inner';
-  angle: number;
-  artworkId: number;
-  group: THREE.Group;
-  printMesh: THREE.Mesh;
-  haloMesh: THREE.Mesh;
-}
 
 /* ============================================================================
    Initial SSR State Hydration
@@ -425,195 +417,10 @@ function getActivePromoRecord(): PromoCode | null {
 }
 
 /* ============================================================================
-   Three.js 3D Viewing Room Engine — Unique Curated Spacing + Daylight/Nocturne
+   Three.js Chelsea White-Cube 3D Room + Walk-By Glance + Daylight/Nocturne
    ============================================================================ */
-function getArtStep(count: number): number {
-  if (count <= 1) return 0.28;
-  return Math.min(0.28, (Math.PI * 1.75) / (count - 1));
-}
-
-function getWalkOffset(): number {
-  return isPortraitSmall() ? 0.26 : 0.16;
-}
-
-function getWalkPose(th: number): Pose {
-  if (isPortraitSmall()) {
-    return { th, r: 15.2, yaw: -0.34, y: 1.9, pitch: -0.08 };
-  }
-  return { th, r: 15.5, yaw: -0.26, y: 1.92, pitch: -0.08 };
-}
-
-function getFocusPose(wall: 'outer' | 'inner', th: number): Pose {
-  const portrait = isPortraitSmall();
-  const offset = portrait ? 5.1 : 4.15;
-  const y = portrait ? PY - 0.85 : PY - 0.44;
-  if (wall === 'outer') {
-    return { th, r: R - offset, yaw: Math.PI / 2, y, pitch: 0 };
-  }
-  return { th, r: RIN + offset, yaw: -Math.PI / 2, y, pitch: 0 };
-}
-
-function getShortestAngle(targetAngle: number, referenceAngle: number): number {
-  let diff = (targetAngle - referenceAngle + Math.PI) % (Math.PI * 2);
-  if (diff < 0) diff += Math.PI * 2;
-  return referenceAngle + diff - Math.PI;
-}
-
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
-}
-
-function makeArchitecturalWallTexture(theme: RoomTheme, isOuter: boolean): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d')!;
-
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  if (theme === 'nocturne') {
-    grad.addColorStop(0, '#0E0E0C');
-    grad.addColorStop(0.2, '#171614');
-    grad.addColorStop(0.75, '#191816');
-    grad.addColorStop(0.95, '#131210');
-    grad.addColorStop(1, '#0C0C0A');
-  } else if (isOuter) {
-    grad.addColorStop(0, '#E9E4DA');
-    grad.addColorStop(0.18, '#F4F1EB');
-    grad.addColorStop(0.74, '#F1ECE4');
-    grad.addColorStop(0.94, '#E7E0D3');
-    grad.addColorStop(1, '#DAD2C2');
-  } else {
-    grad.addColorStop(0, '#ECE7DE');
-    grad.addColorStop(0.22, '#F7F4EE');
-    grad.addColorStop(0.78, '#F3EEE6');
-    grad.addColorStop(1, '#DDD5C5');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Subtle architectural stone / plaster grain + travertine seams
-  ctx.fillStyle = theme === 'nocturne' ? 'rgba(255,255,255,0.018)' : 'rgba(23,22,21,0.02)';
-  for (let i = 0; i < 600; i++) {
-    const gx = (i * 73) % 512;
-    const gy = (i * 137) % 512;
-    ctx.fillRect(gx, gy, (i % 5) + 1, 1);
-  }
-
-  ctx.strokeStyle = theme === 'nocturne' ? 'rgba(255,255,255,0.04)' : 'rgba(23,22,21,0.045)';
-  ctx.lineWidth = 1;
-  for (const rowY of [130, 260, 390]) {
-    ctx.beginPath();
-    ctx.moveTo(0, rowY);
-    ctx.lineTo(512, rowY);
-    ctx.stroke();
-  }
-
-  // Museum baseboard trim
-  ctx.fillStyle = theme === 'nocturne' ? 'rgba(197, 160, 89, 0.14)' : 'rgba(154, 123, 79, 0.16)';
-  ctx.fillRect(0, 494, 512, 3);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.repeat.set(isOuter ? 18 : 12, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeFloorTexture(theme: RoomTheme): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1024;
-  const ctx = c.getContext('2d')!;
-  const grad = ctx.createRadialGradient(512, 512, (512 * RIN) / R, 512, 512, 512);
-
-  if (theme === 'nocturne') {
-    grad.addColorStop(0, '#141311');
-    grad.addColorStop(0.5, '#1D1C19');
-    grad.addColorStop(1, '#151412');
-  } else {
-    grad.addColorStop(0, '#DFD3BC');
-    grad.addColorStop(0.55, '#EAE1CE');
-    grad.addColorStop(1, '#E2D6C0');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 1024);
-
-  // Subtle concentric & plank stone sheen
-  ctx.strokeStyle = theme === 'nocturne' ? 'rgba(255,255,255,0.025)' : 'rgba(23,22,21,0.03)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 42; i++) {
-    const radius = 340 + i * 5;
-    ctx.beginPath();
-    ctx.arc(512, 512, radius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeRadialPlaneTexture(
-  innerColor: string,
-  innerStop: number,
-  outerColor: string
-): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  const grad = ctx.createRadialGradient(128, 128, 128 * innerStop, 128, 128, 128);
-  grad.addColorStop(0, innerColor);
-  grad.addColorStop(1, outerColor);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function drawLabelCanvas(labelCanvas: HTMLCanvasElement, work: Artwork, theme: RoomTheme): void {
-  const ctx = labelCanvas.getContext('2d')!;
-  ctx.clearRect(0, 0, 640, 260);
-  const inkMain = theme === 'nocturne' ? '#F4F1EA' : '#171615';
-  const inkAccent =
-    work.status === 'sold_out' || work.discountPercent > 0
-      ? theme === 'nocturne'
-        ? '#E69A9F'
-        : '#8C2F39'
-      : theme === 'nocturne'
-        ? '#C5A059'
-        : '#9A7B4F';
-
-  ctx.fillStyle = inkMain;
-  ctx.textBaseline = 'alphabetic';
-
-  ctx.globalAlpha = 0.88;
-  ctx.font = '500 50px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText(work.artist, 30, 80);
-
-  ctx.globalAlpha = 1;
-  ctx.font = 'italic 500 52px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText(work.title, 30, 146);
-
-  const badgeParts: string[] = [String(work.year)];
-  if (work.status === 'sold_out' || work.editionStock <= 0) {
-    badgeParts.push('COLLECTED');
-  } else if (work.artworkType === 'original') {
-    badgeParts.push('ORIGINAL 1/1');
-  } else if (work.discountPercent > 0) {
-    badgeParts.push(`${work.discountPercent}% OFF`);
-  } else if (work.featured) {
-    badgeParts.push('CURATED');
-  } else {
-    badgeParts.push('ARCHIVAL PRINT');
-  }
-
-  ctx.globalAlpha = 0.92;
-  ctx.fillStyle = inkAccent;
-  ctx.font = '500 28px "DM Mono", ui-monospace, monospace';
-  ctx.fillText(badgeParts.join(' · '), 30, 212);
-  ctx.globalAlpha = 1;
 }
 
 const renderer = new THREE.WebGLRenderer({
@@ -624,157 +431,68 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = roomTheme === 'nocturne' ? 1.12 : 1.04;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#F4F2EE');
-scene.fog = new THREE.Fog('#F4F2EE', 10, 44);
-
-scene.add(new THREE.HemisphereLight(0xfffdf6, 0xe0d5be, 1.55));
-scene.add(new THREE.AmbientLight(0xfff6e6, 0.55));
+const initialPalette = ROOM_PALETTE[roomTheme];
+scene.background = new THREE.Color(initialPalette.bg);
+scene.fog = new THREE.Fog(initialPalette.fog, 14, 48);
 
 const camera = new THREE.PerspectiveCamera(
-  window.innerWidth >= window.innerHeight ? 56 : 70,
+  window.innerWidth >= window.innerHeight ? 52 : 66,
   window.innerWidth / window.innerHeight,
   0.05,
   100
 );
 
-const outerWallMat = new THREE.MeshBasicMaterial({
-  map: makeArchitecturalWallTexture(roomTheme, true),
-  side: THREE.BackSide
-});
-const outerWall = new THREE.Mesh(
-  new THREE.CylinderGeometry(R, R, H, 160, 1, true),
-  outerWallMat
-);
-outerWall.position.y = H / 2;
-scene.add(outerWall);
-
-const innerPillarMat = new THREE.MeshBasicMaterial({
-  map: makeArchitecturalWallTexture(roomTheme, false),
-  side: THREE.FrontSide
-});
-const innerPillar = new THREE.Mesh(
-  new THREE.CylinderGeometry(RIN, RIN, H, 120, 1, true),
-  innerPillarMat
-);
-innerPillar.position.y = H / 2;
-scene.add(innerPillar);
-
-const floorMat = new THREE.MeshBasicMaterial({ map: makeFloorTexture(roomTheme) });
-const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(R, 160), floorMat);
-floorMesh.rotation.x = -Math.PI / 2;
-scene.add(floorMesh);
-
-const ceilingMat = new THREE.MeshBasicMaterial({
-  color: roomTheme === 'nocturne' ? '#11110F' : '#ECE8DF',
-  side: THREE.BackSide
-});
-const ceilingMesh = new THREE.Mesh(new THREE.CircleGeometry(R, 160), ceilingMat);
-ceilingMesh.rotation.x = -Math.PI / 2;
-ceilingMesh.position.y = H;
-scene.add(ceilingMesh);
-
-const daylightHaloTex = makeRadialPlaneTexture('rgba(255,255,255,0.92)', 0.35, 'rgba(255,255,255,0)');
-const nocturneHaloTex = makeRadialPlaneTexture('rgba(255,228,178,0.42)', 0.25, 'rgba(255,228,178,0)');
-const haloMat = new THREE.MeshBasicMaterial({
-  map: roomTheme === 'nocturne' ? nocturneHaloTex : daylightHaloTex,
-  transparent: true,
-  depthWrite: false,
-  fog: true
-});
-const shadowMat = new THREE.MeshBasicMaterial({
-  map: makeRadialPlaneTexture('rgba(23,22,21,0.34)', 0.28, 'rgba(23,22,21,0)'),
-  transparent: true,
-  depthWrite: false,
-  fog: true
-});
-const frameMat = new THREE.MeshBasicMaterial({
-  color: roomTheme === 'nocturne' ? '#2A2825' : '#9A7B4F'
-});
-const featuredFrameMat = new THREE.MeshBasicMaterial({
-  color: roomTheme === 'nocturne' ? '#C5A059' : '#171615'
-});
-
-const haloGeo = new THREE.PlaneGeometry(2.15 * PW, 1.8 * PH);
-const shadowGeo = new THREE.PlaneGeometry(1.25 * PW, 1.18 * PH);
-const frameGeo = new THREE.BoxGeometry(PW + 0.065, PH + 0.065, 0.055);
-const printGeo = new THREE.PlaneGeometry(PW, PH);
-const labelGeo = new THREE.PlaneGeometry(0.95, (0.95 * 260) / 640);
-
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
-const textureLoader = new THREE.TextureLoader();
-textureLoader.setCrossOrigin('anonymous');
-
-let backupSheetTex: THREE.Texture | null = null;
-let backupSheetPromise: Promise<THREE.Texture> | null = null;
-
-function loadBackupSheet(): Promise<THREE.Texture> {
-  if (backupSheetTex) return Promise.resolve(backupSheetTex);
-  if (!backupSheetPromise) {
-    backupSheetPromise = new Promise((resolve, reject) => {
-      textureLoader.load(
-        BACKUP_SHEET.url,
-        (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = maxAniso;
-          backupSheetTex = tex;
-          resolve(tex);
-        },
-        undefined,
-        reject
-      );
-    });
-  }
-  return backupSheetPromise;
-}
-
-const slotsGroup = new THREE.Group();
-scene.add(slotsGroup);
-
-let slots: PrintSlot[] = [];
-let printMeshes: THREE.Mesh[] = [];
-const printMaterialsById = new Map<number, THREE.MeshBasicMaterial>();
-const labelRecordsById = new Map<
-  number,
-  { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; mat: THREE.MeshBasicMaterial; work: Artwork }
->();
-
-function renderAllLabels(): void {
-  for (const rec of labelRecordsById.values()) {
-    drawLabelCanvas(rec.canvas, rec.work, roomTheme);
-    rec.tex.needsUpdate = true;
-  }
-}
-
-function disposeDynamicMaterials(): void {
-  for (const mat of printMaterialsById.values()) {
-    mat.map?.dispose();
-    mat.dispose();
-  }
-  printMaterialsById.clear();
-
-  for (const rec of labelRecordsById.values()) {
-    rec.tex.dispose();
-    rec.mat.dispose();
-  }
-  labelRecordsById.clear();
-}
 
 function getActiveCorridorWorks(): Artwork[] {
   const byEx = artworks.filter((w) => w.exhibitionId === activeExhibition.id);
   return byEx.length > 0 ? byEx : artworks;
 }
 
-function getCorridorBounds(): { minTh: number; maxTh: number } {
-  const n = Math.max(1, slots.length);
-  const step = getArtStep(n);
-  const d = getWalkOffset();
-  return {
-    minTh: -(n - 1) * step - 0.16,
-    maxTh: d + 0.16
-  };
+let hallMetrics: HallMetrics = computeHallMetrics(getActiveCorridorWorks().length);
+const architecture = new GalleryArchitecture(scene, maxAniso, roomTheme, hallMetrics);
+const spotlightRig = new SpotlightRig(scene, roomTheme, hallMetrics);
+const hangings = new ArtworkHangingManager(scene, maxAniso, roomTheme, hallMetrics);
+
+let waypoints: WalkWaypoint[] = [];
+let targetWalkS = 0;
+let lastActiveHudIdx = -1;
+
+const currentPose: HallPose = {
+  x: 0,
+  y: EYE_Y + 0.08,
+  z: hallMetrics.entryZ + 1.8,
+  yaw: 0,
+  pitch: -0.04
+};
+
+let focusedSlot: ArtworkSlot | null = null;
+let hoverSlot: ArtworkSlot | null = null;
+let pointerClientX = 0;
+let pointerClientY = 0;
+let pointerInside = false;
+
+function rebuildWalkWaypoints(): void {
+  waypoints = buildWalkWaypoints(hangings.slots, hallMetrics, isPortraitSmall());
+}
+
+function getNearestSlotIndex(cameraZ: number): number {
+  const slots = hangings.slots;
+  if (slots.length === 0) return 0;
+  let bestIdx = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < slots.length; i++) {
+    const dist = Math.abs(slots[i].anchorZ - cameraZ);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
 }
 
 function syncRoomThemeClasses(): void {
@@ -789,34 +507,18 @@ function applyRoomTheme(nextTheme: RoomTheme): void {
   saveRoomTheme(nextTheme);
   syncRoomThemeClasses();
 
-  const wallHex = nextTheme === 'nocturne' ? '#131311' : '#F4F2EE';
-  scene.background = new THREE.Color(wallHex);
-  scene.fog = new THREE.Fog(wallHex, 10, 44);
+  const pal = ROOM_PALETTE[nextTheme];
+  scene.background = new THREE.Color(pal.bg);
+  scene.fog = new THREE.Fog(pal.fog, 14, 48);
+  renderer.toneMappingExposure = nextTheme === 'nocturne' ? 1.12 : 1.04;
 
-  outerWallMat.map?.dispose();
-  outerWallMat.map = makeArchitecturalWallTexture(nextTheme, true);
-  outerWallMat.needsUpdate = true;
-
-  innerPillarMat.map?.dispose();
-  innerPillarMat.map = makeArchitecturalWallTexture(nextTheme, false);
-  innerPillarMat.needsUpdate = true;
-
-  floorMat.map?.dispose();
-  floorMat.map = makeFloorTexture(nextTheme);
-  floorMat.needsUpdate = true;
-
-  ceilingMat.color.set(nextTheme === 'nocturne' ? '#11110F' : '#ECE8DF');
-  haloMat.map = nextTheme === 'nocturne' ? nocturneHaloTex : daylightHaloTex;
-  haloMat.needsUpdate = true;
-
-  frameMat.color.set(nextTheme === 'nocturne' ? '#2A2825' : '#9A7B4F');
-  featuredFrameMat.color.set(nextTheme === 'nocturne' ? '#C5A059' : '#171615');
-
-  renderAllLabels();
+  architecture.applyTheme(nextTheme);
+  spotlightRig.applyTheme(nextTheme, hallMetrics);
+  hangings.applyTheme(nextTheme);
 }
 
 function renderRoomDock(): void {
-  roomDockEl.innerHTML = slots
+  roomDockEl.innerHTML = hangings.slots
     .map((slot, idx) => {
       const work = findArtworkById(slot.artworkId);
       if (!work) return '';
@@ -837,48 +539,66 @@ function renderRoomDock(): void {
     .join('');
 }
 
+function mapWorldXToSvg(worldX: number): number {
+  return 16 + ((worldX + HALL_WIDTH / 2) / HALL_WIDTH) * 52;
+}
+
+function mapWorldZToSvg(worldZ: number): number {
+  const span = Math.max(1, hallMetrics.backWallZ - hallMetrics.alcoveBackZ);
+  return 10 + ((worldZ - hallMetrics.alcoveBackZ) / span) * 106;
+}
+
 let minimapCamEl: SVGGElement | null = null;
 function renderMinimap(): void {
-  const n = slots.length;
-  if (n === 0) {
+  const slots = hangings.slots;
+  if (slots.length === 0) {
     roomMinimapEl.innerHTML = '';
     minimapCamEl = null;
     return;
   }
 
-  const startAng = 0.12;
-  const endAng = -(n - 1) * getArtStep(n) - 0.12;
-  const scale = 38 / R;
-
-  const arcPath = (rad: number) => {
-    const rSvg = rad * scale;
-    const x1 = 50 + rSvg * Math.cos(startAng);
-    const y1 = 50 + rSvg * Math.sin(startAng);
-    const x2 = 50 + rSvg * Math.cos(endAng);
-    const y2 = 50 + rSvg * Math.sin(endAng);
-    const span = Math.abs(startAng - endAng);
-    const largeArc = span > Math.PI ? 1 : 0;
-    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rSvg.toFixed(1)} ${rSvg.toFixed(1)} 0 ${largeArc} 0 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  };
+  const xLeft = mapWorldXToSvg(-HALL_WIDTH / 2);
+  const xRight = mapWorldXToSvg(HALL_WIDTH / 2);
+  const yAlcove = mapWorldZToSvg(hallMetrics.alcoveBackZ);
+  const yFocal = mapWorldZToSvg(hallMetrics.focalWallZ);
+  const yBack = mapWorldZToSvg(hallMetrics.backWallZ);
+  const xFocalLeft = mapWorldXToSvg(-hallMetrics.focalWallWidth / 2);
+  const xFocalRight = mapWorldXToSvg(hallMetrics.focalWallWidth / 2);
+  const xTrackL = mapWorldXToSvg(-HALL_WIDTH / 2 + TRACK_INSET);
+  const xTrackR = mapWorldXToSvg(HALL_WIDTH / 2 - TRACK_INSET);
+  const yTrackTop = mapWorldZToSvg(hallMetrics.focalWallZ + 1.4);
+  const yTrackBot = mapWorldZToSvg(hallMetrics.backWallZ - 1.4);
 
   const nodesSvg = slots
     .map((s, idx) => {
-      const rWorld = s.wall === 'outer' ? R : RIN;
-      const cx = 50 + rWorld * scale * Math.cos(s.angle);
-      const cy = 50 + rWorld * scale * Math.sin(s.angle);
-      return `<circle class="minimap-node" data-minimap-idx="${idx}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.4" fill="currentColor" opacity="0.55" />`;
+      let cx = mapWorldXToSvg(0);
+      let cy = mapWorldZToSvg(s.anchorZ);
+      if (s.wall === 'left') {
+        cx = xLeft + 2.8;
+      } else if (s.wall === 'right') {
+        cx = xRight - 2.8;
+      } else {
+        cx = mapWorldXToSvg(0);
+        cy = yFocal + 2.6;
+      }
+      return `<circle class="minimap-node" data-minimap-idx="${idx}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.2" fill="currentColor" opacity="0.52" />`;
     })
     .join('');
 
   roomMinimapEl.innerHTML = `
-    <svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="${(R * scale).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.16" />
-      <circle cx="50" cy="50" r="${(RIN * scale).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.16" />
-      <path d="${arcPath(R)}" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.45" />
-      <path d="${arcPath(RIN)}" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.45" />
+    <svg viewBox="0 0 84 126" aria-hidden="true">
+      <!-- Rear alcove envelope -->
+      <path d="M ${xLeft} ${yFocal} L ${xLeft} ${yAlcove} L ${xRight} ${yAlcove} L ${xRight} ${yFocal}" fill="none" stroke="currentColor" stroke-width="0.85" opacity="0.24" />
+      <!-- Main rectangular gallery hall -->
+      <path d="M ${xLeft} ${yFocal} L ${xLeft} ${yBack} L ${xRight} ${yBack} L ${xRight} ${yFocal}" fill="none" stroke="currentColor" stroke-width="1.35" opacity="0.55" />
+      <!-- Ceiling track guidelines -->
+      <line x1="${xTrackL.toFixed(1)}" y1="${yTrackTop.toFixed(1)}" x2="${xTrackL.toFixed(1)}" y2="${yTrackBot.toFixed(1)}" stroke="currentColor" stroke-width="0.6" stroke-dasharray="2 2.5" opacity="0.22" />
+      <line x1="${xTrackR.toFixed(1)}" y1="${yTrackTop.toFixed(1)}" x2="${xTrackR.toFixed(1)}" y2="${yTrackBot.toFixed(1)}" stroke="currentColor" stroke-width="0.6" stroke-dasharray="2 2.5" opacity="0.22" />
+      <!-- Freestanding Hero End Focal Wall with side passages -->
+      <line x1="${xFocalLeft.toFixed(1)}" y1="${yFocal.toFixed(1)}" x2="${xFocalRight.toFixed(1)}" y2="${yFocal.toFixed(1)}" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" opacity="0.82" />
       ${nodesSvg}
-      <g id="minimap-cam" transform="translate(50,50)">
-        <path d="M 0 0 L 11 -5 A 12 12 0 0 1 11 5 Z" fill="#9A7B4F" opacity="0.38" />
+      <g id="minimap-cam" transform="translate(42,96)">
+        <path d="M 0 0 L -5.5 -12 A 13 13 0 0 1 5.5 -12 Z" fill="#9A7B4F" opacity="0.4" />
         <circle cx="0" cy="0" r="2.8" fill="#9A7B4F" />
       </g>
     </svg>
@@ -886,27 +606,21 @@ function renderMinimap(): void {
   minimapCamEl = roomMinimapEl.querySelector<SVGGElement>('#minimap-cam');
 }
 
-function updateSpatialIndicators(pose: Pose, force = false): void {
+function updateSpatialIndicators(pose: HallPose, force = false): void {
+  const slots = hangings.slots;
   if (slots.length === 0) return;
 
   if (minimapCamEl) {
-    const scale = 38 / R;
-    const cx = 50 + pose.r * scale * Math.cos(pose.th);
-    const cy = 50 + pose.r * scale * Math.sin(pose.th);
-    const tx = Math.sin(pose.th);
-    const tz = -Math.cos(pose.th);
-    const nx = Math.cos(pose.th);
-    const nz = Math.sin(pose.th);
-    const dx = Math.cos(pose.yaw) * tx + Math.sin(pose.yaw) * nx;
-    const dz = Math.cos(pose.yaw) * tz + Math.sin(pose.yaw) * nz;
-    const deg = (Math.atan2(dz, dx) * 180) / Math.PI;
+    const cx = mapWorldXToSvg(pose.x);
+    const cy = mapWorldZToSvg(pose.z);
+    const deg = (pose.yaw * 180) / Math.PI;
     minimapCamEl.setAttribute(
       'transform',
       `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${deg.toFixed(1)})`
     );
   }
 
-  const activeIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(pose.th);
+  const activeIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(pose.z);
   if (!force && activeIdx === lastActiveHudIdx) return;
   lastActiveHudIdx = activeIdx;
 
@@ -924,164 +638,28 @@ function updateSpatialIndicators(pose: Pose, force = false): void {
 
   roomMinimapEl.querySelectorAll<SVGCircleElement>('[data-minimap-idx]').forEach((circle) => {
     const isMatch = Number(circle.dataset.minimapIdx) === activeIdx;
-    circle.setAttribute('r', isMatch ? '4.4' : '3.2');
+    circle.setAttribute('r', isMatch ? '4.2' : '3.0');
     circle.setAttribute('fill', isMatch ? '#9A7B4F' : 'currentColor');
     circle.setAttribute('opacity', isMatch ? '1' : '0.5');
   });
 }
 
-let lastActiveHudIdx = -1;
-
-function getNearestSlotIndex(th: number): number {
-  if (slots.length === 0) return 0;
-  let bestIdx = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < slots.length; i++) {
-    const shortAng = getShortestAngle(slots[i].angle, th);
-    const dist = Math.abs(shortAng - th);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestIdx = i;
-    }
-  }
-  return bestIdx;
-}
-
-function buildGallerySlots(): Promise<void> {
-  slotsGroup.clear();
-  disposeDynamicMaterials();
-  slots = [];
-  printMeshes = [];
+async function buildGallerySlots(): Promise<void> {
+  const corridorWorks = getActiveCorridorWorks();
+  hallMetrics = computeHallMetrics(corridorWorks.length);
+  architecture.rebuild(hallMetrics, roomTheme);
+  spotlightRig.syncLayout(hallMetrics);
   lastActiveHudIdx = -1;
 
-  const corridorWorks = getActiveCorridorWorks();
-  if (corridorWorks.length === 0) {
-    renderRoomDock();
-    renderMinimap();
-    return Promise.resolve();
-  }
-
-  const artStep = getArtStep(corridorWorks.length);
-
-  const loadPromises = corridorWorks.map((work) => {
-    const placeholderTex = new THREE.DataTexture(new Uint8Array([238, 233, 224, 255]), 1, 1);
-    placeholderTex.colorSpace = THREE.SRGBColorSpace;
-    placeholderTex.needsUpdate = true;
-
-    const mat = new THREE.MeshBasicMaterial({ map: placeholderTex });
-    printMaterialsById.set(work.id, mat);
-
-    const labelCanvas = document.createElement('canvas');
-    labelCanvas.width = 640;
-    labelCanvas.height = 260;
-    const labelTex = new THREE.CanvasTexture(labelCanvas);
-    labelTex.colorSpace = THREE.SRGBColorSpace;
-    labelTex.anisotropy = maxAniso;
-    const labelMat = new THREE.MeshBasicMaterial({
-      map: labelTex,
-      transparent: true,
-      depthWrite: false
-    });
-    labelRecordsById.set(work.id, { canvas: labelCanvas, tex: labelTex, mat: labelMat, work });
-    drawLabelCanvas(labelCanvas, work, roomTheme);
-    labelTex.needsUpdate = true;
-
-    return new Promise<void>((resolve) => {
-      textureLoader.load(
-        work.imageUrl,
-        (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = maxAniso;
-          placeholderTex.dispose();
-          mat.map = tex;
-          mat.needsUpdate = true;
-          resolve();
-        },
-        undefined,
-        async () => {
-          try {
-            const sheet = await loadBackupSheet();
-            const clone = sheet.clone();
-            const crop = getSheetCrop(work.sheetIndex);
-            clone.repeat.set(crop.w / BACKUP_SHEET.width, crop.h / BACKUP_SHEET.height);
-            clone.offset.set(
-              crop.x / BACKUP_SHEET.width,
-              1 - (crop.y + crop.h) / BACKUP_SHEET.height
-            );
-            clone.colorSpace = THREE.SRGBColorSpace;
-            clone.anisotropy = maxAniso;
-            clone.needsUpdate = true;
-            placeholderTex.dispose();
-            mat.map = clone;
-            mat.needsUpdate = true;
-          } catch {
-            // Keep warm placeholder
-          }
-          resolve();
-        }
-      );
-    });
-  });
-
-  // Hang each unique exhibition artwork once (alternating right outer wall & left inner wall)
-  corridorWorks.forEach((work, index) => {
-    const wall: 'outer' | 'inner' = index % 2 === 0 ? 'outer' : 'inner';
-    const angle = -index * artStep;
-
-    const group = new THREE.Group();
-    const radius = wall === 'outer' ? 17.98 : 12.22;
-    const gx = radius * Math.cos(angle);
-    const gz = radius * Math.sin(angle);
-    group.position.set(gx, 0, gz);
-    if (wall === 'outer') group.lookAt(0, 0, 0);
-    else group.lookAt(2 * gx, 0, 2 * gz);
-
-    const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.set(0, PY + 0.05, 0.005);
-    group.add(halo);
-
-    const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-    shadow.position.set(0.05, PY - 0.06, 0.01);
-    group.add(shadow);
-
-    const frame = new THREE.Mesh(
-      frameGeo,
-      work.featured || work.artworkType === 'original' ? featuredFrameMat : frameMat
-    );
-    frame.position.set(0, PY, 0.045);
-    group.add(frame);
-
-    const printMesh = new THREE.Mesh(printGeo, printMaterialsById.get(work.id)!);
-    printMesh.position.set(0, PY, 0.077);
-    group.add(printMesh);
-
-    const label = new THREE.Mesh(labelGeo, labelRecordsById.get(work.id)!.mat);
-    label.position.set(-PW / 2 + 0.48, PY - PH / 2 - 0.42, 0.02);
-    group.add(label);
-
-    slotsGroup.add(group);
-
-    const slot: PrintSlot = {
-      index,
-      wall,
-      angle,
-      artworkId: work.id,
-      group,
-      printMesh,
-      haloMesh: halo
-    };
-    printMesh.userData.slot = slot;
-    slots.push(slot);
-    printMeshes.push(printMesh);
-  });
-
+  const loadPromise = hangings.build(corridorWorks, hallMetrics, roomTheme);
+  rebuildWalkWaypoints();
   renderRoomDock();
   renderMinimap();
+  updateSpatialIndicators(currentPose, true);
 
-  return Promise.all(loadPromises).then(() => {
-    renderAllLabels();
-    updateSpatialIndicators(currentPose, true);
-  });
+  await loadPromise;
+  rebuildWalkWaypoints();
+  updateSpatialIndicators(currentPose, true);
 }
 
 const initialTextureLoad = buildGallerySlots();
@@ -1089,35 +667,17 @@ const initialTextureLoad = buildGallerySlots();
 /* ============================================================================
    Camera Pose, Focus Action Placard, Guided Tour & Navigation
    ============================================================================ */
-const initialD = getWalkOffset();
-const initialWalk = getWalkPose(initialD);
-
-let targetTh = initialD;
-const currentPose: Pose = {
-  th: initialD + 0.16,
-  r: initialWalk.r - 0.35,
-  yaw: initialWalk.yaw,
-  y: initialWalk.y,
-  pitch: initialWalk.pitch
-};
-
-let focusedSlot: PrintSlot | null = null;
-let hoverSlot: PrintSlot | null = null;
-let pointerClientX = 0;
-let pointerClientY = 0;
-let pointerInside = false;
-
 let introActive = false;
 let introStart = 0;
 let introDone = false;
-const introFrom: Pose = { ...currentPose };
+const introFrom: HallPose = { ...currentPose };
 
 const glide = {
   active: false,
   startTime: 0,
   duration: 850,
   from: { ...currentPose },
-  to: { ...initialWalk }
+  to: { ...currentPose }
 };
 
 let tourActive = false;
@@ -1137,12 +697,14 @@ function stopGuidedTour(): void {
 }
 
 function scheduleNextTourStop(): void {
+  const slots = hangings.slots;
   if (!tourActive || slots.length === 0 || viewMode !== 'gallery') return;
   tourTimer = window.setTimeout(() => {
-    if (!tourActive || slots.length === 0 || viewMode !== 'gallery') return;
-    const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose.th);
-    const nextIdx = (curIdx + 1) % slots.length;
-    focusSlot(slots[nextIdx], false);
+    const liveSlots = hangings.slots;
+    if (!tourActive || liveSlots.length === 0 || viewMode !== 'gallery') return;
+    const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose.z);
+    const nextIdx = (curIdx + 1) % liveSlots.length;
+    focusSlot(liveSlots[nextIdx], false);
     scheduleNextTourStop();
   }, 4500);
 }
@@ -1152,6 +714,7 @@ function toggleGuidedTour(): void {
     stopGuidedTour();
     return;
   }
+  const slots = hangings.slots;
   if (slots.length === 0) return;
   tourActive = true;
   tourToggleBtn.classList.add('is-active');
@@ -1169,34 +732,17 @@ roomThemeBtn.addEventListener('click', () => {
   applyRoomTheme(roomTheme === 'daylight' ? 'nocturne' : 'daylight');
 });
 
-function applyCameraPose(pose: Pose): void {
-  const px = pose.r * Math.cos(pose.th);
-  const py = pose.y;
-  const pz = pose.r * Math.sin(pose.th);
-
-  const tx = Math.sin(pose.th);
-  const tz = -Math.cos(pose.th);
-  const nx = Math.cos(pose.th);
-  const nz = Math.sin(pose.th);
-
-  const dx = Math.cos(pose.yaw) * tx + Math.sin(pose.yaw) * nx;
-  const dz = Math.cos(pose.yaw) * tz + Math.sin(pose.yaw) * nz;
-
-  camera.position.set(px, py, pz);
-  camera.lookAt(px + dx, py + pose.pitch, pz + dz);
-}
-
 function setHintMode(focused: boolean): void {
   if (focused) {
     hintLine1.textContent = 'Use View Details below or click work again';
-    hintLine2.textContent = 'Esc or Step Back to return to corridor';
+    hintLine2.textContent = 'Esc or Step Back to return to hall';
   } else {
     hintLine1.textContent = 'Scroll, drag or select below';
     hintLine2.textContent = 'Click any painting to inspect';
   }
 }
 
-function updateFocusBar(slot: PrintSlot | null): void {
+function updateFocusBar(slot: ArtworkSlot | null): void {
   if (!slot) {
     focusBarEl.classList.remove('is-visible');
     focusBarEl.setAttribute('aria-hidden', 'true');
@@ -1218,11 +764,10 @@ function updateFocusBar(slot: PrintSlot | null): void {
   focusBarEl.setAttribute('aria-hidden', 'false');
 }
 
-function startGlideTo(toPose: Pose): void {
+function startGlideTo(toPose: HallPose): void {
   const duration = isReducedMotion() ? 0 : 850;
   if (duration === 0) {
     Object.assign(currentPose, toPose);
-    targetTh = toPose.th;
     glide.active = false;
     return;
   }
@@ -1233,14 +778,13 @@ function startGlideTo(toPose: Pose): void {
   glide.active = true;
 }
 
-function focusSlot(slot: PrintSlot, cancelTour = true): void {
+function focusSlot(slot: ArtworkSlot, cancelTour = true): void {
   if (cancelTour) stopGuidedTour();
   introActive = false;
   focusedSlot = slot;
   lastArtworkId = slot.artworkId;
-  const shortTh = getShortestAngle(slot.angle, currentPose.th);
-  targetTh = shortTh;
-  startGlideTo(getFocusPose(slot.wall, shortTh));
+  targetWalkS = slot.index + 1;
+  startGlideTo(getFocusPose(slot, isPortraitSmall()));
   setHintMode(true);
   updateFocusBar(slot);
   updateSpatialIndicators(currentPose, true);
@@ -1249,12 +793,10 @@ function focusSlot(slot: PrintSlot, cancelTour = true): void {
 function stepBackFromFocus(): void {
   stopGuidedTour();
   if (!focusedSlot) return;
-  const d = getWalkOffset();
-  const bounds = getCorridorBounds();
-  const nextWalkTh = clamp(currentPose.th + d, bounds.minTh, bounds.maxTh);
+  const returnS = clamp(focusedSlot.index + 1, 0, Math.max(0, waypoints.length - 1));
   focusedSlot = null;
-  targetTh = nextWalkTh;
-  startGlideTo(getWalkPose(nextWalkTh));
+  targetWalkS = returnS;
+  startGlideTo(sampleWalkPose(waypoints, returnS));
   setHintMode(false);
   updateFocusBar(null);
   updateHoverPill();
@@ -1262,64 +804,27 @@ function stepBackFromFocus(): void {
 
 function stepGallery(direction: 1 | -1): void {
   stopGuidedTour();
+  const slots = hangings.slots;
   if (slots.length === 0) return;
-  const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose.th);
+  const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose.z);
   const nextIdx = (curIdx + direction + slots.length) % slots.length;
   focusSlot(slots[nextIdx]);
-}
-
-function getProjectedRect(mesh: THREE.Mesh): DOMRect {
-  camera.updateMatrixWorld();
-  mesh.updateWorldMatrix(true, false);
-
-  const halfW = PW / 2;
-  const halfH = PH / 2;
-  const corners = [
-    new THREE.Vector3(-halfW, -halfH, 0),
-    new THREE.Vector3(halfW, -halfH, 0),
-    new THREE.Vector3(-halfW, halfH, 0),
-    new THREE.Vector3(halfW, halfH, 0)
-  ];
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  for (const c of corners) {
-    c.applyMatrix4(mesh.matrixWorld).project(camera);
-    const sx = (c.x * 0.5 + 0.5) * window.innerWidth;
-    const sy = (-c.y * 0.5 + 0.5) * window.innerHeight;
-    if (sx < minX) minX = sx;
-    if (sy < minY) minY = sy;
-    if (sx > maxX) maxX = sx;
-    if (sy > maxY) maxY = sy;
-  }
-
-  return new DOMRect(minX, minY, Math.max(1, maxX - minX), Math.max(1, maxY - minY));
 }
 
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 
-function hitTestPrint(clientX: number, clientY: number): PrintSlot | null {
+function hitTestPrint(clientX: number, clientY: number): ArtworkSlot | null {
   ndc.x = (clientX / window.innerWidth) * 2 - 1;
   ndc.y = -(clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects(printMeshes, false);
+  const hits = raycaster.intersectObjects(hangings.printMeshes, false);
   if (hits.length === 0) return null;
-  return (hits[0].object.userData.slot as PrintSlot) ?? null;
-}
-
-function updateHoverHighlight(): void {
-  for (const slot of slots) {
-    const scale = hoverSlot === slot ? 1.08 : 1.0;
-    slot.haloMesh.scale.set(scale, scale, 1);
-  }
+  return (hits[0].object.userData.slot as ArtworkSlot) ?? null;
 }
 
 function updateHoverPill(): void {
-  updateHoverHighlight();
+  hangings.setHoveredSlot(hoverSlot);
 
   if (viewMode !== 'gallery') {
     pillEl.classList.remove('is-visible');
@@ -1354,7 +859,7 @@ let isPointerDown = false;
 let isDragging = false;
 let downX = 0;
 let downY = 0;
-let downTargetTh = 0;
+let downWalkS = 0;
 
 galleryEl.addEventListener('pointerdown', (e: PointerEvent) => {
   if (viewMode !== 'gallery' || e.button !== 0) return;
@@ -1363,7 +868,7 @@ galleryEl.addEventListener('pointerdown', (e: PointerEvent) => {
   isDragging = false;
   downX = e.clientX;
   downY = e.clientY;
-  downTargetTh = targetTh;
+  downWalkS = targetWalkS;
   galleryEl.setPointerCapture(e.pointerId);
 });
 
@@ -1382,18 +887,20 @@ galleryEl.addEventListener('pointermove', (e: PointerEvent) => {
       galleryEl.classList.add('is-dragging');
       if (focusedSlot) {
         stepBackFromFocus();
-        downTargetTh = targetTh;
+        downWalkS = targetWalkS;
       }
       introActive = false;
       glide.active = false;
     }
 
     if (isDragging) {
-      const rate = isSmallScreen() ? 0.0042 : 0.0022;
-      const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
-      const bounds = getCorridorBounds();
-      targetTh = clamp(downTargetTh + delta * rate, bounds.minTh, bounds.maxTh);
-      if (isReducedMotion()) currentPose.th = targetTh;
+      const rate = isSmallScreen() ? 0.0068 : 0.0036;
+      const delta = Math.abs(dx) > Math.abs(dy) ? -dx : -dy;
+      const maxS = Math.max(0, waypoints.length - 1);
+      targetWalkS = clamp(downWalkS + delta * rate, 0, maxS);
+      if (isReducedMotion()) {
+        Object.assign(currentPose, sampleWalkPose(waypoints, targetWalkS));
+      }
       pillEl.classList.remove('is-visible');
       return;
     }
@@ -1428,7 +935,7 @@ galleryEl.addEventListener('pointerup', (e: PointerEvent) => {
   const hit = hitTestPrint(e.clientX, e.clientY);
   if (hit) {
     if (focusedSlot === hit) {
-      const rect = getProjectedRect(hit.printMesh);
+      const rect = getProjectedArtworkRect(camera, hit);
       openArtworkPage(hit.artworkId, rect);
     } else {
       focusSlot(hit);
@@ -1448,9 +955,11 @@ galleryEl.addEventListener(
     introActive = false;
     glide.active = false;
     const multiplier = e.deltaMode === 1 ? 33 : 1;
-    const bounds = getCorridorBounds();
-    targetTh = clamp(targetTh - e.deltaY * multiplier * 0.0016, bounds.minTh, bounds.maxTh);
-    if (isReducedMotion()) currentPose.th = targetTh;
+    const maxS = Math.max(0, waypoints.length - 1);
+    targetWalkS = clamp(targetWalkS + e.deltaY * multiplier * 0.0022, 0, maxS);
+    if (isReducedMotion()) {
+      Object.assign(currentPose, sampleWalkPose(waypoints, targetWalkS));
+    }
   },
   { passive: false }
 );
@@ -1463,7 +972,7 @@ focusNextBtn.addEventListener('click', () => stepGallery(1));
 focusBackBtn.addEventListener('click', stepBackFromFocus);
 focusOpenBtn.addEventListener('click', () => {
   if (!focusedSlot) return;
-  const rect = getProjectedRect(focusedSlot.printMesh);
+  const rect = getProjectedArtworkRect(camera, focusedSlot);
   openArtworkPage(focusedSlot.artworkId, rect);
 });
 
@@ -1471,10 +980,10 @@ roomDockEl.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-dock-idx]');
   if (!btn) return;
   const idx = Number(btn.dataset.dockIdx);
-  const slot = slots[idx];
+  const slot = hangings.slots[idx];
   if (!slot) return;
   if (focusedSlot === slot) {
-    openArtworkPage(slot.artworkId, getProjectedRect(slot.printMesh));
+    openArtworkPage(slot.artworkId, getProjectedArtworkRect(camera, slot));
   } else {
     focusSlot(slot);
   }
@@ -1484,7 +993,7 @@ roomMinimapEl.addEventListener('click', (e) => {
   const circle = (e.target as HTMLElement).closest<HTMLElement>('[data-minimap-idx]');
   if (!circle) return;
   const idx = Number(circle.dataset.minimapIdx);
-  const slot = slots[idx];
+  const slot = hangings.slots[idx];
   if (slot) focusSlot(slot);
 });
 
@@ -1594,9 +1103,8 @@ async function switchExhibition(
   if (viewMode !== 'gallery') {
     returnToGallery(true);
   } else {
-    const d = getWalkOffset();
-    targetTh = d;
-    const walkDest = getWalkPose(d);
+    targetWalkS = 0;
+    const walkDest = sampleWalkPose(waypoints, 0);
     if (isReducedMotion()) {
       Object.assign(currentPose, walkDest);
     } else {
@@ -2019,7 +1527,7 @@ function returnToGallery(skipHistory = false): void {
 
   if (!skipHistory) syncUrlState(false);
 
-  const matchSlot = slots.find((s) => s.artworkId === lastArtworkId);
+  const matchSlot = hangings.slots.find((s) => s.artworkId === lastArtworkId);
   if (matchSlot) {
     focusSlot(matchSlot);
   }
@@ -3324,7 +2832,7 @@ document.querySelectorAll<HTMLElement>('[data-modal]').forEach((btn) => {
       openModal(
         'COLLECTOR GUIDE & SHIPPING',
         `
-          <p class="modal-copy"><strong>3D Viewing Room:</strong> Walk freely with your mouse/trackpad, click paintings to focus, use the bottom filmstrip dock to jump between works, click nodes on the circular floor plan, or launch the Automated Guided Tour.</p>
+          <p class="modal-copy"><strong>3D Viewing Room:</strong> Scroll or drag smoothly along the hall as the camera naturally glances toward each passing work, click a painting to inspect it straight-on, jump via the bottom filmstrip dock or architectural floor plan, or launch the Automated Guided Tour.</p>
           <p class="modal-copy"><strong>Originals &amp; Archival Editions:</strong> Unique 1/1 canvases and numbered museum prints include a signed Certificate of Authenticity and live Oak or Ebony frame previews.</p>
           <p class="modal-copy"><strong>USD Pricing &amp; Global Shipping:</strong> All works are priced in USD; international cards convert automatically via your bank. Complimentary insured shipping on orders over ${formatMoney(exhibition.freeShippingThresholdUsd)}.</p>
         `
@@ -3552,7 +3060,7 @@ window.addEventListener('popstate', () => {
 function handleResize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  camera.fov = w >= h ? 56 : 70;
+  camera.fov = w >= h ? 52 : 66;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -3562,8 +3070,9 @@ function handleResize(): void {
 
 window.addEventListener('resize', handleResize);
 smallQuery.addEventListener('change', () => {
+  rebuildWalkWaypoints();
   if (focusedSlot && viewMode === 'gallery') {
-    const pose = getFocusPose(focusedSlot.wall, targetTh);
+    const pose = getFocusPose(focusedSlot, isPortraitSmall());
     Object.assign(currentPose, pose);
   }
   updateHoverPill();
@@ -3573,13 +3082,12 @@ function startIntro(): void {
   if (introDone) return;
   introDone = true;
 
-  renderAllLabels();
+  hangings.renderAllLabels();
   veil.classList.add('is-hidden');
   document.body.classList.add('is-entered');
 
-  const d = getWalkOffset();
-  const dest = getWalkPose(d);
-  targetTh = d;
+  targetWalkS = 0;
+  const dest = sampleWalkPose(waypoints, 0);
 
   if (isReducedMotion()) {
     Object.assign(currentPose, dest);
@@ -3587,11 +3095,11 @@ function startIntro(): void {
     return;
   }
 
-  introFrom.th = d + 0.16;
-  introFrom.r = dest.r - 0.35;
-  introFrom.yaw = dest.yaw;
-  introFrom.y = dest.y;
-  introFrom.pitch = dest.pitch;
+  introFrom.x = 0;
+  introFrom.y = dest.y + 0.08;
+  introFrom.z = hallMetrics.entryZ + 1.8;
+  introFrom.yaw = 0;
+  introFrom.pitch = dest.pitch - 0.02;
   Object.assign(currentPose, introFrom);
 
   introStart = performance.now();
@@ -3635,12 +3143,12 @@ function animate(now: number): void {
   if (introActive) {
     const t = clamp((now - introStart) / 1200, 0, 1);
     const ease = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-    const dest = getWalkPose(targetTh);
-    currentPose.th = introFrom.th + (dest.th - introFrom.th) * ease;
-    currentPose.r = introFrom.r + (dest.r - introFrom.r) * ease;
-    currentPose.yaw = dest.yaw;
-    currentPose.y = dest.y;
-    currentPose.pitch = dest.pitch;
+    const dest = sampleWalkPose(waypoints, targetWalkS);
+    currentPose.x = introFrom.x + (dest.x - introFrom.x) * ease;
+    currentPose.y = introFrom.y + (dest.y - introFrom.y) * ease;
+    currentPose.z = introFrom.z + (dest.z - introFrom.z) * ease;
+    currentPose.yaw = introFrom.yaw + (dest.yaw - introFrom.yaw) * ease;
+    currentPose.pitch = introFrom.pitch + (dest.pitch - introFrom.pitch) * ease;
     if (t >= 1) introActive = false;
   } else if (glide.active) {
     const t = clamp((now - glide.startTime) / glide.duration, 0, 1);
@@ -3649,24 +3157,25 @@ function animate(now: number): void {
     const easeQuad = 1 - inv * inv;
     const easeCubic = 1 - inv * inv * inv;
 
-    currentPose.th = glide.from.th + (glide.to.th - glide.from.th) * easeQuart;
+    currentPose.x = glide.from.x + (glide.to.x - glide.from.x) * easeQuart;
+    currentPose.z = glide.from.z + (glide.to.z - glide.from.z) * easeQuart;
     currentPose.yaw = glide.from.yaw + (glide.to.yaw - glide.from.yaw) * easeQuad;
-    currentPose.r = glide.from.r + (glide.to.r - glide.from.r) * easeCubic;
     currentPose.y = glide.from.y + (glide.to.y - glide.from.y) * easeCubic;
     currentPose.pitch = glide.from.pitch + (glide.to.pitch - glide.from.pitch) * easeCubic;
 
     if (t >= 1) glide.active = false;
   } else if (!focusedSlot) {
-    const walkTarget = getWalkPose(targetTh);
-    const follow = isReducedMotion() ? 1 : 1 - Math.exp(-dt / 0.36);
-    currentPose.th += (walkTarget.th - currentPose.th) * follow;
-    currentPose.r += (walkTarget.r - currentPose.r) * follow;
-    currentPose.yaw += (walkTarget.yaw - currentPose.yaw) * follow;
+    const walkTarget = sampleWalkPose(waypoints, targetWalkS);
+    const follow = isReducedMotion() ? 1 : 1 - Math.exp(-dt / 0.28);
+    currentPose.x += (walkTarget.x - currentPose.x) * follow;
     currentPose.y += (walkTarget.y - currentPose.y) * follow;
+    currentPose.z += (walkTarget.z - currentPose.z) * follow;
+    currentPose.yaw += (walkTarget.yaw - currentPose.yaw) * follow;
     currentPose.pitch += (walkTarget.pitch - currentPose.pitch) * follow;
   }
 
-  applyCameraPose(currentPose);
+  applyHallCameraPose(camera, currentPose);
+  spotlightRig.updateForCamera(currentPose.z, hangings.slots);
   updateSpatialIndicators(currentPose);
   renderer.render(scene, camera);
 

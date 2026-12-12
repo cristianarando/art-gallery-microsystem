@@ -3,8 +3,6 @@ import { getExhibitionSettings } from '../lib/store';
 
 export const GET: APIRoute = () => {
   const settings = getExhibitionSettings();
-  const svgIcon =
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23F4F2EE'/%3E%3Ccircle cx='96' cy='96' r='48' fill='none' stroke='%23171615' stroke-width='12'/%3E%3C/svg%3E";
 
   const manifest = {
     name: `${settings.brand} Gallery — 3D Viewing Room & Collector Catalog`,
@@ -17,7 +15,19 @@ export const GET: APIRoute = () => {
     theme_color: '#171615',
     icons: [
       {
-        src: svgIcon,
+        src: '/icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any'
+      },
+      {
+        src: '/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any maskable'
+      },
+      {
+        src: '/favicon.svg',
         sizes: 'any',
         type: 'image/svg+xml',
         purpose: 'any'

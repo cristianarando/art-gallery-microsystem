@@ -228,6 +228,10 @@ export interface SeoMeta {
   ogType?: 'website' | 'product' | 'article' | 'profile';
   ogImage?: string;
   ogImageAlt?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
+  ogImageType?: string;
+  keywords?: string;
   noindex?: boolean;
   priceUsd?: number;
   availability?: 'instock' | 'oos';

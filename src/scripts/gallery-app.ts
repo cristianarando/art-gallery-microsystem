@@ -100,6 +100,7 @@ const promoBarCloseBtn = document.getElementById('promo-bar-close') as HTMLButto
 
 const navbar = document.getElementById('navbar') as HTMLElement;
 const brandLogoEl = document.getElementById('brand-logo') as HTMLElement;
+const brandLogoTextEl = document.getElementById('brand-logo-text') as HTMLElement | null;
 const mobileMenuBtn = document.getElementById('mobile-menu-btn') as HTMLButtonElement;
 const mobileMenuEl = document.getElementById('mobile-menu') as HTMLElement;
 const mobileSearchTrigger = document.getElementById('mobile-search-trigger') as HTMLButtonElement;
@@ -1067,7 +1068,7 @@ function updateExhibitionHud(): void {
   const title = activeExhibition.title || exhibition.title;
   const kicker = activeExhibition.season || activeExhibition.kicker || exhibition.kicker;
 
-  brandLogoEl.textContent = exhibition.brand;
+  (brandLogoTextEl || brandLogoEl).textContent = exhibition.brand;
   captionKickerEl.textContent = kicker;
   captionTitleEl.textContent = title;
   captionCtaEl.textContent = 'Explore Catalog →';

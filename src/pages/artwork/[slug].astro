@@ -27,6 +27,7 @@ const seo = artwork && detail && priced
       ogType: 'product' as const,
       ogImage: artwork.imageUrl,
       ogImageAlt: `${artwork.title} by ${artwork.artist}, ${artwork.year} (${artwork.medium})`,
+      keywords: `${artwork.title}, ${artwork.artist}, ${artwork.medium}, ${settings.brand} Gallery, ${artwork.artworkType === 'original' ? 'original canvas' : 'museum archival print'}`,
       preloadImage: artwork.imageUrl,
       priceUsd: priced.unitPriceUsd,
       availability: isSoldOut ? ('oos' as const) : ('instock' as const),

@@ -71,6 +71,13 @@ export function buildOrganizationNode(
     '@id': `${origin}/#organization`,
     name: `${settings.brand} Gallery`,
     url: origin,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${origin}/icon-512.png`,
+      width: 512,
+      height: 512
+    },
+    image: `${origin}/og-default.png`,
     description: settings.description,
     priceRange: '$50 - $5,000',
     email: settings.contactEmail || undefined,

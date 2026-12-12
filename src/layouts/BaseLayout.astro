@@ -31,17 +31,21 @@ const {
 } = Astro.props;
 
 const origin = getSiteOrigin(Astro.site);
-const fallbackImg =
-  activeExhibition.coverImage ||
-  artworks[0]?.imageUrl ||
-  'https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?auto=format&fit=crop&w=850&h=1144&q=85';
+const defaultOgImg = '/og-default.png';
 
 let canonicalUrl = `${origin}/`;
 let pageTitle = exhibition.pageTitle;
-let metaDescription = truncateMeta(activeExhibition.description || exhibition.description, 158);
+let metaDescription = truncateMeta(
+  `${exhibition.brand} Gallery — ${activeExhibition.title}${activeExhibition.season ? ` (${activeExhibition.season})` : ''}. Explore the interactive 3D Chelsea White-Cube viewing room, original 1/1 canvases, and museum archival editions.`,
+  158
+);
+let metaKeywords = `${exhibition.brand} Gallery, ${activeExhibition.title}, online art gallery, 3D viewing room, original paintings, archival fine art prints, contemporary art collector`;
 let ogType: 'website' | 'product' | 'article' = 'website';
-let ogImage = toAbsoluteUrl(fallbackImg, origin);
-let ogImageAlt = `${exhibition.brand} Gallery — ${activeExhibition.title}`;
+let ogImage = toAbsoluteUrl(defaultOgImg, origin);
+let ogImageAlt = `${exhibition.brand} Gallery — Interactive 3D Chelsea White-Cube Viewing Room`;
+let ogImageWidth: number | undefined = 1200;
+let ogImageHeight: number | undefined = 630;
+let ogImageType: string | undefined = 'image/png';
 let structuredData: Record<string, unknown>;
 
 if (focusedArtwork) {
@@ -51,9 +55,13 @@ if (focusedArtwork) {
     `${focusedArtwork.artworkType === 'original' ? 'Original 1/1' : 'Archival print'} · ${focusedArtwork.medium}. ${focusedArtwork.description}`,
     158
   );
+  metaKeywords = `${focusedArtwork.title}, ${focusedArtwork.artist}, ${focusedArtwork.medium}, ${exhibition.brand} Gallery, original art, museum print`;
   ogType = 'product';
   ogImage = toAbsoluteUrl(focusedArtwork.imageUrl, origin);
   ogImageAlt = `${focusedArtwork.title} by ${focusedArtwork.artist}`;
+  ogImageWidth = undefined;
+  ogImageHeight = undefined;
+  ogImageType = undefined;
   const artEx = exhibitions.find((e) => e.id === focusedArtwork.exhibitionId) || activeExhibition;
   structuredData = buildArtworkJsonLd(
     origin,
@@ -67,9 +75,13 @@ if (focusedArtwork) {
   canonicalUrl = `${origin}/exhibition/${activeExhibition.slug}`;
   pageTitle = `${activeExhibition.title}${activeExhibition.season ? ` · ${activeExhibition.season}` : ''} — ${exhibition.brand} Gallery`;
   metaDescription = truncateMeta(activeExhibition.description || exhibition.description, 158);
+  metaKeywords = `${activeExhibition.title}, ${activeExhibition.season || ''}, ${exhibition.brand} Gallery, curated art exhibition, 3D salon`;
   ogType = 'article';
-  ogImage = toAbsoluteUrl(activeExhibition.coverImage || exWorks[0]?.imageUrl || fallbackImg, origin);
+  ogImage = toAbsoluteUrl(activeExhibition.coverImage || exWorks[0]?.imageUrl || defaultOgImg, origin);
   ogImageAlt = `${activeExhibition.title} seasonal exhibition`;
+  ogImageWidth = undefined;
+  ogImageHeight = undefined;
+  ogImageType = undefined;
   structuredData = buildExhibitionJsonLd(origin, exhibition, activeExhibition, exWorks);
 } else {
   structuredData = buildGalleryHomeGraph(
@@ -95,6 +107,9 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{pageTitle}</title>
     <meta name="description" content={metaDescription} />
+    <meta name="keywords" content={metaKeywords} />
+    <meta name="author" content={`${exhibition.brand} Gallery`} />
+    <meta name="apple-mobile-web-app-title" content={exhibition.brand} />
     <meta
       name="robots"
       content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
@@ -105,6 +120,11 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
     <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content={`${exhibition.brand} Gallery`} />
@@ -112,7 +132,11 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
     <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImage} />
+    {ogImage.startsWith('https://') && <meta property="og:image:secure_url" content={ogImage} />}
     <meta property="og:image:alt" content={ogImageAlt} />
+    {ogImageWidth && <meta property="og:image:width" content={String(ogImageWidth)} />}
+    {ogImageHeight && <meta property="og:image:height" content={String(ogImageHeight)} />}
+    {ogImageType && <meta property="og:image:type" content={ogImageType} />}
     {ogType === 'product' && focusedPriced && (
       <Fragment>
         <meta property="product:price:amount" content={focusedPriced.unitPriceUsd.toFixed(2)} />
@@ -127,11 +151,7 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={ogImageAlt} />
     <meta name="theme-color" content="#F4F2EE" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F4F2EE'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23171615' stroke-width='2.5'/%3E%3C/svg%3E"
-    />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

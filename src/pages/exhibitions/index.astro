@@ -11,8 +11,12 @@ const seo = {
   title: `Curated Exhibitions & Seasonal Salons — ${settings.brand} Gallery`,
   description: `Explore current, archived, and upcoming exhibitions curated by ${settings.brand} Gallery. Walk each salon inside our 3D Chelsea White-Cube viewing room.`,
   canonicalPath: '/exhibitions',
-  ogImage: exhibitions[0]?.coverImage,
+  ogImage: '/og-default.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageType: 'image/png',
   ogImageAlt: `${settings.brand} Gallery Seasonal Exhibitions`,
+  keywords: `${settings.brand} Gallery, curated exhibitions, seasonal salon, 3D viewing room`,
   jsonLd: buildDirectoryJsonLd(
     origin,
     settings,

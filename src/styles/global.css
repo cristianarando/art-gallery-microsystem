@@ -180,6 +180,23 @@ body.room-nocturne .nav {
   min-height: 28px;
   display: inline-flex;
   align-items: center;
+  gap: 9px;
+}
+
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  display: block;
+}
+
+body.room-nocturne .brand-mark__bg {
+  fill: #F4F1EA;
+}
+
+body.room-nocturne .brand-mark__glyph {
+  stroke: #141312;
 }
 
 .nav__links {

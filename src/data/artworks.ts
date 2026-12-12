@@ -7,7 +7,7 @@ export const DEFAULT_EXHIBITION: ExhibitionSettings = {
   kicker: 'YOU ARE WALKING PAST',
   cta: 'ENTER THE COLLECTION →',
   description:
-    'Walk through Aurelia Gallery’s interactive 3D curved exhibition passage featuring seasonal curated exhibitions, original 1/1 canvases, and museum archival editions.',
+    'Walk through Aurelia Gallery’s interactive 3D Chelsea White-Cube viewing room featuring seasonal curated exhibitions, original 1/1 canvases, and museum archival editions.',
   promoBannerEnabled: true,
   promoBannerText:
     'AUTUMN SALON: COMPLIMENTARY SHIPPING OVER $150 · USE CODE LUMEN10 FOR 10% OFF',

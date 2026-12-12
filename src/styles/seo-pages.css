@@ -66,6 +66,17 @@ img {
   font-size: 26px;
   font-weight: 500;
   letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  display: block;
 }
 
 .seo-nav__links {

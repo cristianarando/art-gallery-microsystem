@@ -11,8 +11,12 @@ const seo = {
   title: `Represented Artists & Studios — ${settings.brand} Gallery`,
   description: `Discover contemporary painters and fine-art printmakers represented by ${settings.brand} Gallery. View artist biographies, studio provenance, and available works.`,
   canonicalPath: '/artists',
-  ogImage: artists[0]?.coverImage,
+  ogImage: '/og-default.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageType: 'image/png',
   ogImageAlt: `${settings.brand} Gallery Represented Artists`,
+  keywords: `${settings.brand} Gallery, represented artists, contemporary painters, fine art studios`,
   jsonLd: buildDirectoryJsonLd(
     origin,
     settings,

@@ -1,0 +1,794 @@
+---
+import { getAndRefreshAdminSession, isUsingDefaultCredentials } from '../lib/auth';
+import { DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD } from '../lib/db';
+import {
+  getAllArtworks,
+  getDashboardStats,
+  getExhibitionSettings,
+  listExhibitions,
+  listInquiries,
+  listOrders,
+  listPromoCodes
+} from '../lib/store';
+import '../styles/admin.css';
+
+const session = getAndRefreshAdminSession(Astro.cookies, Astro.request);
+const usingDefaults = isUsingDefaultCredentials();
+
+const initialAdminData = session
+  ? {
+      email: session.email,
+      isDefaultCredentials: usingDefaults,
+      artworks: getAllArtworks(),
+      exhibitions: listExhibitions(true),
+      orders: listOrders(),
+      inquiries: listInquiries(),
+      exhibition: getExhibitionSettings(),
+      promoCodes: listPromoCodes(false),
+      stats: getDashboardStats()
+    }
+  : null;
+
+const safeAdminJson = initialAdminData
+  ? JSON.stringify(initialAdminData).replace(/</g, '\\u003c')
+  : '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aurelia Gallery — Curator Admin Portal</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    {!session ? (
+      <main class="login-shell">
+        <div class="login-card">
+          <p class="login-brand">Aurelia</p>
+          <h1 class="login-title">Curator Admin</h1>
+          <p class="login-sub">
+            Sign in to curate seasonal 3D exhibitions, manage original 1/1 works &amp; archival
+            editions, promote pieces, and fulfill collector orders.
+          </p>
+
+          {usingDefaults && (
+            <div class="dev-hint">
+              Default local credentials active:<br />
+              Email: <strong>{DEFAULT_ADMIN_EMAIL}</strong><br />
+              Password: <strong>{DEFAULT_ADMIN_PASSWORD}</strong>
+            </div>
+          )}
+
+          <form id="admin-login-form">
+            <div class="field">
+              <label for="login-email">Admin Email</label>
+              <input
+                class="input"
+                id="login-email"
+                name="email"
+                type="email"
+                required
+                autocomplete="username"
+                placeholder="admin@aureliagallery.art"
+              />
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input
+                class="input"
+                id="login-password"
+                name="password"
+                type="password"
+                required
+                autocomplete="current-password"
+                placeholder="Enter password"
+              />
+            </div>
+
+            <label class="check-row" style="margin:6px 0 10px">
+              <input type="checkbox" id="login-remember" name="rememberMe" checked />
+              <span>Keep me signed in for 30 days</span>
+            </label>
+
+            <p class="error-msg" id="login-error" hidden></p>
+
+            <div style="display:flex;gap:10px;align-items:center;margin-top:16px">
+              <button type="submit" class="btn btn--primary" style="flex:1">
+                SIGN IN TO STUDIO
+              </button>
+              <a href="/" class="btn">← Gallery</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    ) : (
+      <Fragment>
+        <header class="admin-header">
+          <div class="admin-header__inner">
+            <div class="admin-brand">
+              <span class="admin-brand__logo">Aurelia</span>
+              <span class="admin-brand__tag">Curator Admin Studio</span>
+            </div>
+
+            <div class="admin-header__actions">
+              <span class="admin-email">{session.email}</span>
+              <a href="/" target="_blank" rel="noopener" class="btn btn--sm">
+                View Live 3D Gallery ↗
+              </a>
+              <button type="button" class="btn btn--sm" id="admin-logout-btn">
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main class="admin-main">
+          {usingDefaults && (
+            <div class="security-banner" id="default-creds-banner">
+              <span>
+                Security notice: You are using default admin credentials. Update your password in
+                <strong> Exhibition &amp; Settings</strong> or set <code>ADMIN_PASSWORD</code> in
+                <code>.env</code> before public deployment.
+              </span>
+            </div>
+          )}
+
+          <section class="kpi-grid" id="kpi-grid" aria-label="Gallery overview metrics">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Works</div>
+              <div class="kpi-val" id="kpi-total">{initialAdminData?.stats.totalArtworks}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Exhibitions</div>
+              <div class="kpi-val" id="kpi-exhibitions">
+                {initialAdminData?.stats.totalExhibitions}
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Featured</div>
+              <div class="kpi-val" id="kpi-featured">
+                {initialAdminData?.stats.featuredArtworks}
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Active Promos</div>
+              <div class="kpi-val" id="kpi-sale">{initialAdminData?.stats.onSaleArtworks}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Low / Sold Out</div>
+              <div class="kpi-val" id="kpi-low">{initialAdminData?.stats.lowStockArtworks}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Orders</div>
+              <div class="kpi-val" id="kpi-orders">{initialAdminData?.stats.totalOrders}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Open Inquiries</div>
+              <div class="kpi-val" id="kpi-inquiries">
+                {initialAdminData?.stats.openInquiries}
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Gross Revenue</div>
+              <div class="kpi-val" id="kpi-rev">
+                ${(initialAdminData?.stats.grossRevenueUsd ?? 0).toFixed(2)}
+              </div>
+            </div>
+          </section>
+
+          <nav class="tab-bar" role="tablist" aria-label="Admin sections">
+            <button
+              type="button"
+              class="tab-btn is-active"
+              data-tab="artworks"
+              role="tab"
+              aria-selected="true"
+            >
+              Artworks &amp; Promotions
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              data-tab="exhibitions"
+              role="tab"
+              aria-selected="false"
+            >
+              Exhibitions &amp; Seasons
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              data-tab="orders"
+              role="tab"
+              aria-selected="false"
+            >
+              Orders &amp; Concierge
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              data-tab="inquiries"
+              role="tab"
+              aria-selected="false"
+            >
+              Inquiries &amp; Leads
+              <span class="tab-pill" id="tab-inquiries-badge">
+                {initialAdminData?.stats.openInquiries ?? 0}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              data-tab="settings"
+              role="tab"
+              aria-selected="false"
+            >
+              Store &amp; Settings
+            </button>
+          </nav>
+
+          {/* TAB 1: Artworks & Promotions */}
+          <section class="tab-panel is-active" id="tab-artworks">
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <input
+                  type="search"
+                  class="input input--mono"
+                  id="admin-art-search"
+                  placeholder="Search artworks or artists…"
+                  style="width:220px"
+                />
+                <select class="select input--mono" id="admin-art-exhibition-filter">
+                  <option value="all">All Exhibitions</option>
+                </select>
+                <select class="select input--mono" id="admin-art-filter">
+                  <option value="all">All Statuses</option>
+                  <option value="featured">Featured / Promoted</option>
+                  <option value="original">Original 1/1 Only</option>
+                  <option value="sale">Active Discounts</option>
+                  <option value="low">Low / Sold Out</option>
+                  <option value="hidden">Hidden from Storefront</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn--primary" id="add-artwork-btn">
+                + Add Artwork
+              </button>
+            </div>
+
+            <div class="table-wrap table-wrap--cards">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Artwork</th>
+                    <th>Collection &amp; Type</th>
+                    <th>Price &amp; Promo</th>
+                    <th>Stock</th>
+                    <th>Promotion</th>
+                    <th>Visible</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-artworks-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* TAB 2: Exhibitions & Seasons */}
+          <section class="tab-panel" id="tab-exhibitions">
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <span class="mono" style="color:var(--ink-60)">
+                  Organize artworks into seasonal shows, past archives, or upcoming previews. Setting
+                  an exhibition as Primary launches it automatically in the 3D corridor.
+                </span>
+              </div>
+              <button type="button" class="btn btn--primary" id="add-exhibition-btn">
+                + Add Exhibition
+              </button>
+            </div>
+
+            <div class="table-wrap table-wrap--cards">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cover</th>
+                    <th>Exhibition &amp; Season</th>
+                    <th>Status</th>
+                    <th>Works</th>
+                    <th>Default 3D Hall</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-exhibitions-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* TAB 3: Orders & Concierge */}
+          <section class="tab-panel" id="tab-orders">
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <span class="mono" style="color:var(--ink-60)">
+                  All orders placed via Express Checkout, WhatsApp, or Email handoff. Cancelling
+                  an order automatically restores edition stock.
+                </span>
+              </div>
+              <button type="button" class="btn btn--sm" id="refresh-orders-btn">
+                Refresh Orders
+              </button>
+            </div>
+            <div class="orders-list" id="admin-orders-list"></div>
+          </section>
+
+          {/* TAB 4: Inquiries & Collector Leads */}
+          <section class="tab-panel" id="tab-inquiries">
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <span class="mono" style="color:var(--ink-60)">
+                  Collector requests submitted via Private Art Advisory and Collected / Sold-Out
+                  inquiries.
+                </span>
+              </div>
+              <button type="button" class="btn btn--sm" id="refresh-inquiries-btn">
+                Refresh Inquiries
+              </button>
+            </div>
+            <div class="orders-list" id="admin-inquiries-list"></div>
+          </section>
+
+          {/* TAB 5: Store & Settings */}
+          <section class="tab-panel" id="tab-settings">
+            <div class="settings-grid">
+              <form class="settings-card" id="settings-form">
+                <h3>Storefront, Promo Banner &amp; Shipping</h3>
+
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="set-brand">Gallery Brand</label>
+                    <input class="input" id="set-brand" name="brand" required />
+                  </div>
+                  <div class="field">
+                    <label for="set-title">Primary Title Fallback</label>
+                    <input class="input" id="set-title" name="title" required />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="set-page-title">Browser SEO Title</label>
+                  <input class="input" id="set-page-title" name="pageTitle" required />
+                </div>
+
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="set-kicker">Hero Kicker Fallback</label>
+                    <input class="input input--mono" id="set-kicker" name="kicker" required />
+                  </div>
+                  <div class="field">
+                    <label for="set-cta">Hero CTA Link</label>
+                    <input class="input input--mono" id="set-cta" name="cta" required />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="set-desc">Global Gallery SEO Description</label>
+                  <textarea class="textarea" id="set-desc" name="description" rows="2" required></textarea>
+                </div>
+
+                <div class="field">
+                  <label class="check-row">
+                    <input type="checkbox" id="set-banner-on" name="promoBannerEnabled" />
+                    <span>Show Top Announcement Promo Bar</span>
+                  </label>
+                </div>
+
+                <div class="field">
+                  <label for="set-banner-text">Announcement Bar Text</label>
+                  <input class="input input--mono" id="set-banner-text" name="promoBannerText" />
+                </div>
+
+                <div class="form-2col">
+                  <div class="field">
+                    <label for="set-wa">WhatsApp Concierge Number</label>
+                    <input class="input input--mono" id="set-wa" name="whatsappNumber" />
+                  </div>
+                  <div class="field">
+                    <label for="set-email">Concierge Contact Email</label>
+                    <input class="input input--mono" id="set-email" name="contactEmail" type="email" />
+                  </div>
+                </div>
+
+                <div class="form-3col">
+                  <div class="field">
+                    <label for="set-free-ship">Free Shipping ($)</label>
+                    <input
+                      class="input input--mono"
+                      id="set-free-ship"
+                      name="freeShippingThresholdUsd"
+                      type="number"
+                      min="0"
+                      step="1"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="set-rolled-ship">Rolled Fee ($)</label>
+                    <input
+                      class="input input--mono"
+                      id="set-rolled-ship"
+                      name="rolledShippingFeeUsd"
+                      type="number"
+                      min="0"
+                      step="1"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="set-framed-ship">Framed / Orig ($)</label>
+                    <input
+                      class="input input--mono"
+                      id="set-framed-ship"
+                      name="framedShippingFeeUsd"
+                      type="number"
+                      min="0"
+                      step="1"
+                    />
+                  </div>
+                </div>
+
+                <h4 class="mono" style="margin:14px 0 8px">Active Promo Codes</h4>
+                <div id="promo-codes-editor"></div>
+                <button
+                  type="button"
+                  class="btn btn--sm"
+                  id="add-promo-code-btn"
+                  style="margin-bottom:16px"
+                >
+                  + Add Promo Code
+                </button>
+
+                <div>
+                  <button type="submit" class="btn btn--primary">
+                    SAVE STORE &amp; PROMO SETTINGS
+                  </button>
+                </div>
+              </form>
+
+              <form class="settings-card" id="password-form" style="align-self:start">
+                <h3>Admin Account Security</h3>
+                <p style="margin:0 0 14px;font-size:14px;color:var(--ink-60)">
+                  Change your curator login password stored securely in SQLite (scrypt + per-user
+                  salt).
+                </p>
+
+                <div class="field">
+                  <label for="pw-current">Current Password</label>
+                  <input
+                    class="input"
+                    id="pw-current"
+                    name="currentPassword"
+                    type="password"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="pw-new">New Password (min 8 characters)</label>
+                  <input
+                    class="input"
+                    id="pw-new"
+                    name="newPassword"
+                    type="password"
+                    minlength="8"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="pw-confirm">Confirm New Password</label>
+                  <input
+                    class="input"
+                    id="pw-confirm"
+                    name="confirmPassword"
+                    type="password"
+                    minlength="8"
+                    required
+                  />
+                </div>
+                <p class="error-msg" id="pw-error" hidden></p>
+                <button type="submit" class="btn btn--primary">UPDATE PASSWORD</button>
+              </form>
+            </div>
+          </section>
+        </main>
+
+        {/* Artwork Create/Edit Modal */}
+        <div class="modal-backdrop" id="artwork-modal" aria-hidden="true">
+          <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="artwork-modal-title">
+            <div class="modal-head">
+              <h2 id="artwork-modal-title">ADD ARTWORK</h2>
+              <button type="button" class="btn btn--sm" id="artwork-modal-close">×</button>
+            </div>
+
+            <form id="artwork-editor-form">
+              <input type="hidden" id="ed-id" name="id" />
+
+              <div class="modal-body">
+                <div class="editor-grid">
+                  <div>
+                    <div class="upload-zone" id="upload-zone">
+                      <img id="ed-preview" class="upload-preview" src="" alt="Artwork preview" />
+                      <input type="file" id="ed-file-input" accept="image/*" hidden />
+                      <span class="mono upload-zone__hint">
+                        Tap to upload photo or choose from library
+                      </span>
+                    </div>
+                    <div class="field" style="margin-top:10px">
+                      <label for="ed-image-url">Or Image URL *</label>
+                      <input
+                        class="input input--mono"
+                        id="ed-image-url"
+                        name="imageUrl"
+                        required
+                        placeholder="https://… or /api/uploads/…"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="ed-exhibition">Exhibition / Collection *</label>
+                      <select class="select input--mono" id="ed-exhibition" name="exhibitionId"></select>
+                    </div>
+                    <div class="field">
+                      <label for="ed-type">Edition Format *</label>
+                      <select class="select input--mono" id="ed-type" name="artworkType">
+                        <option value="print">Archival Print Editions</option>
+                        <option value="original">Original Artwork (1/1)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field" id="ed-orig-dims-wrap" hidden>
+                    <label for="ed-orig-dims">Original Canvas Dimensions</label>
+                    <input
+                      class="input input--mono"
+                      id="ed-orig-dims"
+                      name="originalDimensions"
+                      placeholder="e.g. 80 × 105 cm (31.5 × 41.3 in)"
+                    />
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="ed-title">Title *</label>
+                      <input class="input" id="ed-title" name="title" required />
+                    </div>
+                    <div class="field">
+                      <label for="ed-artist">Artist *</label>
+                      <input class="input" id="ed-artist" name="artist" required />
+                    </div>
+                  </div>
+
+                  <div class="form-3col">
+                    <div class="field">
+                      <label for="ed-year">Year *</label>
+                      <input class="input input--mono" id="ed-year" name="year" type="number" required />
+                    </div>
+                    <div class="field">
+                      <label for="ed-medium">Medium *</label>
+                      <input class="input" id="ed-medium" name="medium" required />
+                    </div>
+                    <div class="field">
+                      <label for="ed-price">Base Price (USD) *</label>
+                      <input
+                        class="input input--mono"
+                        id="ed-price"
+                        name="price"
+                        type="number"
+                        min="1"
+                        step="1"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-3col">
+                    <div class="field">
+                      <label for="ed-discount">Discount %</label>
+                      <input
+                        class="input input--mono"
+                        id="ed-discount"
+                        name="discountPercent"
+                        type="number"
+                        min="0"
+                        max="90"
+                        value="0"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ed-badge">Promo Badge</label>
+                      <input
+                        class="input input--mono"
+                        id="ed-badge"
+                        name="promoBadge"
+                        placeholder="FEATURED / ORIGINAL 1/1"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ed-stock">Stock (0 = Collected)</label>
+                      <input
+                        class="input input--mono"
+                        id="ed-stock"
+                        name="editionStock"
+                        type="number"
+                        min="0"
+                        value="15"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-3col" style="align-items:center;margin-bottom:10px">
+                    <div class="field" style="margin-bottom:0">
+                      <label for="ed-status">Status</label>
+                      <select class="select input--mono" id="ed-status" name="status">
+                        <option value="available">Available</option>
+                        <option value="limited">Limited</option>
+                        <option value="sold_out">Sold Out / Collected</option>
+                      </select>
+                    </div>
+                    <label class="check-row" style="margin-top:14px">
+                      <input type="checkbox" id="ed-featured" name="featured" />
+                      <span>Promote (Featured)</span>
+                    </label>
+                    <label class="check-row" style="margin-top:14px">
+                      <input type="checkbox" id="ed-visible" name="visible" checked />
+                      <span>Visible in Gallery</span>
+                    </label>
+                  </div>
+
+                  <div class="field">
+                    <label for="ed-desc">Description</label>
+                    <textarea class="textarea" id="ed-desc" name="description" rows="2"></textarea>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="ed-bio">Artist Biography</label>
+                      <textarea class="textarea" id="ed-bio" name="artistBio" rows="2"></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="ed-prov">Provenance</label>
+                      <textarea class="textarea" id="ed-prov" name="provenance" rows="2"></textarea>
+                    </div>
+                  </div>
+                  </div>
+                </div>
+
+                <p class="error-msg" id="ed-error" hidden></p>
+              </div>
+
+              <div class="modal-footer">
+                <button type="button" class="btn" id="ed-cancel-btn">Cancel</button>
+                <button type="submit" class="btn btn--primary" id="ed-save-btn">SAVE ARTWORK</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {/* Exhibition Create/Edit Modal */}
+        <div class="modal-backdrop" id="exhibition-modal" aria-hidden="true">
+          <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ex-modal-title">
+            <div class="modal-head">
+              <h2 id="ex-modal-title">ADD EXHIBITION</h2>
+              <button type="button" class="btn btn--sm" id="ex-modal-close">×</button>
+            </div>
+
+            <form id="exhibition-editor-form">
+              <input type="hidden" id="ex-id" />
+
+              <div class="modal-body">
+                <div class="editor-grid">
+                  <div>
+                    <div class="upload-zone" id="ex-upload-zone">
+                      <img id="ex-preview" class="upload-preview" src="" alt="Exhibition cover" />
+                      <input type="file" id="ex-file-input" accept="image/*" hidden />
+                      <span class="mono upload-zone__hint">
+                        Tap to upload cover or choose from library
+                      </span>
+                    </div>
+                    <div class="field" style="margin-top:10px">
+                      <label for="ex-cover-url">Cover Image URL</label>
+                      <input
+                        class="input input--mono"
+                        id="ex-cover-url"
+                        placeholder="https://… or /api/uploads/…"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="ex-title">Exhibition Title *</label>
+                      <input class="input" id="ex-title" required placeholder="Winter Nocturnes" />
+                    </div>
+                    <div class="field">
+                      <label for="ex-season">Season / Dates</label>
+                      <input class="input input--mono" id="ex-season" placeholder="Winter 2027" />
+                    </div>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="ex-status">Lifecycle Status</label>
+                      <select class="select input--mono" id="ex-status">
+                        <option value="current">Current Exhibition</option>
+                        <option value="past">Past Archive</option>
+                        <option value="upcoming">Upcoming Preview</option>
+                        <option value="draft">Draft (Hidden)</option>
+                      </select>
+                    </div>
+                    <div class="field" style="justify-content:center;margin-top:10px">
+                      <label class="check-row">
+                        <input type="checkbox" id="ex-primary" />
+                        <span>Set as Primary 3D Corridor</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="form-2col">
+                    <div class="field">
+                      <label for="ex-kicker">3D Kicker Line</label>
+                      <input
+                        class="input input--mono"
+                        id="ex-kicker"
+                        placeholder="YOU ARE WALKING PAST"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="ex-cta">3D Hero Link</label>
+                      <input
+                        class="input input--mono"
+                        id="ex-cta"
+                        placeholder="ENTER THE COLLECTION →"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="ex-desc">Curatorial Statement / Description</label>
+                    <textarea class="textarea" id="ex-desc" rows="3"></textarea>
+                  </div>
+                  </div>
+                </div>
+
+                <p class="error-msg" id="ex-error" hidden></p>
+              </div>
+
+              <div class="modal-footer">
+                <button type="button" class="btn" id="ex-cancel-btn">Cancel</button>
+                <button type="submit" class="btn btn--primary">SAVE EXHIBITION</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </Fragment>
+    )}
+
+    <div class="toast" id="admin-toast" role="status" aria-live="polite"></div>
+
+    {safeAdminJson && (
+      <script id="admin-state" type="application/json" set:html={safeAdminJson} />
+    )}
+    <script>
+      import '../scripts/admin-app';
+    </script>
+  </body>
+</html>

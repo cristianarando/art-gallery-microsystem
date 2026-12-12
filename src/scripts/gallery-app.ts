@@ -57,6 +57,7 @@ const LS_BAG_KEY = 'aurelia_bag_v2';
 const LS_SAVED_KEY = 'aurelia_saved_v2';
 const LS_PROMO_KEY = 'aurelia_promo_v2';
 const LS_THEME_KEY = 'aurelia_room_theme_v4';
+const SS_MOBILE_CUE_KEY = 'gallery_mobile_cue_seen_v1';
 
 /* ============================================================================
    Initial SSR State Hydration
@@ -122,6 +123,7 @@ const prevBtn = document.getElementById('prev-btn') as HTMLButtonElement;
 const nextBtn = document.getElementById('next-btn') as HTMLButtonElement;
 const hintLine1 = document.getElementById('hint-line-1') as HTMLElement;
 const hintLine2 = document.getElementById('hint-line-2') as HTMLElement;
+const mobileScrollCueEl = document.getElementById('mobile-scroll-cue') as HTMLElement | null;
 const focusBarEl = document.getElementById('focus-bar') as HTMLElement;
 const focusBarTitleEl = document.getElementById('focus-bar-title') as HTMLElement;
 const focusBarMetaEl = document.getElementById('focus-bar-meta') as HTMLElement;
@@ -710,6 +712,60 @@ const glide = {
 
 let tourActive = false;
 let tourTimer: number | null = null;
+let mobileCueDismissed = false;
+let mobileCueTimer: number | null = null;
+
+try {
+  mobileCueDismissed = sessionStorage.getItem(SS_MOBILE_CUE_KEY) === '1';
+} catch {
+  mobileCueDismissed = false;
+}
+
+if (mobileCueDismissed && mobileScrollCueEl) {
+  mobileScrollCueEl.classList.add('is-dismissed');
+}
+
+function dismissMobileScrollCue(persist = true): void {
+  mobileCueDismissed = true;
+  if (mobileCueTimer !== null) {
+    window.clearTimeout(mobileCueTimer);
+    mobileCueTimer = null;
+  }
+  if (mobileScrollCueEl) {
+    mobileScrollCueEl.classList.remove('is-visible');
+    mobileScrollCueEl.classList.add('is-dismissed');
+  }
+  if (persist) {
+    try {
+      sessionStorage.setItem(SS_MOBILE_CUE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }
+}
+
+function scheduleMobileScrollCue(): void {
+  if (
+    mobileCueDismissed ||
+    !mobileScrollCueEl ||
+    viewMode !== 'gallery' ||
+    focusedSlot ||
+    tourActive
+  ) {
+    return;
+  }
+  if (mobileCueTimer !== null) {
+    window.clearTimeout(mobileCueTimer);
+  }
+  const delay = isReducedMotion() ? 100 : 900;
+  mobileCueTimer = window.setTimeout(() => {
+    mobileCueTimer = null;
+    if (!mobileCueDismissed && viewMode === 'gallery' && !focusedSlot && !tourActive) {
+      mobileScrollCueEl.classList.remove('is-dismissed');
+      mobileScrollCueEl.classList.add('is-visible');
+    }
+  }, delay);
+}
 
 function stopGuidedTour(): void {
   if (!tourActive && tourTimer === null) return;
@@ -744,6 +800,7 @@ function toggleGuidedTour(): void {
   }
   const slots = hangings.slots;
   if (slots.length === 0) return;
+  dismissMobileScrollCue(true);
   tourActive = true;
   tourToggleBtn.classList.add('is-active');
   tourToggleBtn.setAttribute('aria-pressed', 'true');
@@ -808,6 +865,7 @@ function startGlideTo(toPose: HallPose): void {
 
 function focusSlot(slot: ArtworkSlot, cancelTour = true): void {
   if (cancelTour) stopGuidedTour();
+  dismissMobileScrollCue(true);
   introActive = false;
   focusedSlot = slot;
   lastArtworkId = slot.artworkId;
@@ -834,6 +892,7 @@ function stepBackFromFocus(): void {
 
 function stepGallery(direction: 1 | -1): void {
   stopGuidedTour();
+  dismissMobileScrollCue(true);
   const slots = hangings.slots;
   if (slots.length === 0) return;
   const curIdx = focusedSlot ? focusedSlot.index : getNearestSlotIndex(currentPose);
@@ -922,6 +981,7 @@ galleryEl.addEventListener('pointermove', (e: PointerEvent) => {
     const dy = e.clientY - downY;
     if (!isDragging && Math.hypot(dx, dy) > 6) {
       isDragging = true;
+      dismissMobileScrollCue(true);
       galleryEl.classList.add('is-dragging');
       if (focusedSlot) {
         stepBackFromFocus();
@@ -1008,6 +1068,7 @@ galleryEl.addEventListener(
   (e: WheelEvent) => {
     if (viewMode !== 'gallery') return;
     e.preventDefault();
+    dismissMobileScrollCue(true);
     stopGuidedTour();
     if (focusedSlot) {
       stepBackFromFocus();
@@ -1431,6 +1492,7 @@ function openArtworkPage(
   sourceRect?: DOMRect,
   skipHistory = false
 ): void {
+  dismissMobileScrollCue(true);
   const work = findArtworkById(artworkId);
   if (!work) return;
 
@@ -1566,6 +1628,7 @@ lightboxEl.addEventListener('click', (e) => {
 });
 
 function openListView(skipHistory = false): void {
+  dismissMobileScrollCue(true);
   stopGuidedTour();
   viewMode = 'list';
   updateNavChrome();
@@ -3169,6 +3232,7 @@ function startIntro(): void {
   hangings.renderAllLabels();
   veil.classList.add('is-hidden');
   document.body.classList.add('is-entered');
+  scheduleMobileScrollCue();
 
   targetWalkZ = walkPath.startZ;
   currentWalkZ = walkPath.startZ;
@@ -3195,6 +3259,10 @@ const initialParams = new URLSearchParams(window.location.search);
 const initialWorkSlug = initialParams.get('work');
 const initialFocusSlug = initialParams.get('focus');
 const initialQuery = initialParams.get('q');
+
+if (initialWorkSlug || initialFocusSlug || initialQuery || initialParams.get('view') === 'list') {
+  dismissMobileScrollCue(false);
+}
 
 const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
 Promise.all([fontsReady, initialTextureLoad]).then(() => {

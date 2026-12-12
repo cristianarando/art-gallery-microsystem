@@ -63,6 +63,22 @@ const hasMultipleExhibitions = exhibitions.length > 1;
     </div>
   </div>
 
+  <!-- Translucent mobile first-visit swipe/scroll gesture cue -->
+  <div class="mobile-scroll-cue" id="mobile-scroll-cue" aria-hidden="true">
+    <div class="mobile-scroll-cue__icon">
+      <svg viewBox="0 0 36 46" fill="none" aria-hidden="true">
+        <path class="cue-chev cue-chev--2" d="M13 11L18 6L23 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <path class="cue-chev cue-chev--1" d="M13 17L18 12L23 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <rect x="13" y="20" width="10" height="22" rx="5" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.4" />
+        <circle class="cue-dot" cx="18" cy="36" r="3" fill="currentColor" />
+      </svg>
+    </div>
+    <div class="mobile-scroll-cue__copy">
+      <span class="mobile-scroll-cue__title">Swipe Up to Walk</span>
+      <span class="mobile-scroll-cue__sub">Scroll through the 3D hall</span>
+    </div>
+  </div>
+
   <div class="caption">
     <button
       type="button"

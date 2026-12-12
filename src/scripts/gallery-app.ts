@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { computeHallMetrics, GalleryArchitecture } from './room/architecture';
 import {
   applyHallCameraPose,
-  buildWalkWaypoints,
+  buildWalkPath,
   getFocusPose,
   getProjectedArtworkRect,
-  sampleWalkPose
+  getWalkZForSlot,
+  sampleContinuousWalkPose
 } from './room/camera';
 import { ArtworkHangingManager, SpotlightRig } from './room/hanging';
 import { ROOM_PALETTE } from './room/materials';
@@ -17,7 +18,7 @@ import {
   type HallMetrics,
   type HallPose,
   type RoomTheme,
-  type WalkWaypoint
+  type WalkPath
 } from './room/types';
 import {
   FRAME_OPTIONS,
@@ -458,16 +459,21 @@ const architecture = new GalleryArchitecture(scene, maxAniso, roomTheme, hallMet
 const spotlightRig = new SpotlightRig(scene, roomTheme, hallMetrics);
 const hangings = new ArtworkHangingManager(scene, maxAniso, roomTheme, hallMetrics);
 
-let waypoints: WalkWaypoint[] = [];
-let targetWalkS = 0;
+let walkPath: WalkPath = {
+  startZ: hallMetrics.entryZ + 0.45,
+  endZ: hallMetrics.focalWallZ + 4.4,
+  glances: []
+};
+let targetWalkZ = walkPath.startZ;
+let currentWalkZ = walkPath.startZ;
 let lastActiveHudIdx = -1;
 
 const currentPose: HallPose = {
   x: 0,
-  y: EYE_Y + 0.08,
-  z: hallMetrics.entryZ + 1.8,
+  y: EYE_Y + 0.06,
+  z: walkPath.startZ + 1.4,
   yaw: 0,
-  pitch: -0.04
+  pitch: -0.03
 };
 
 let focusedSlot: ArtworkSlot | null = null;
@@ -475,9 +481,15 @@ let hoverSlot: ArtworkSlot | null = null;
 let pointerClientX = 0;
 let pointerClientY = 0;
 let pointerInside = false;
+let parallaxX = 0;
+let parallaxY = 0;
+let parallaxTargetX = 0;
+let parallaxTargetY = 0;
 
-function rebuildWalkWaypoints(): void {
-  waypoints = buildWalkWaypoints(hangings.slots, hallMetrics, isPortraitSmall());
+function rebuildWalkPath(): void {
+  walkPath = buildWalkPath(hangings.slots, hallMetrics, isPortraitSmall());
+  targetWalkZ = clamp(targetWalkZ, walkPath.endZ, walkPath.startZ);
+  currentWalkZ = clamp(currentWalkZ, walkPath.endZ, walkPath.startZ);
 }
 
 function getNearestSlotIndex(pose: HallPose): number {
@@ -660,13 +672,17 @@ async function buildGallerySlots(): Promise<void> {
   lastActiveHudIdx = -1;
 
   const loadPromise = hangings.build(corridorWorks, hallMetrics, roomTheme);
-  rebuildWalkWaypoints();
+  rebuildWalkPath();
+  targetWalkZ = walkPath.startZ;
+  currentWalkZ = walkPath.startZ;
   renderRoomDock();
   renderMinimap();
   updateSpatialIndicators(currentPose, true);
 
   await loadPromise;
-  rebuildWalkWaypoints();
+  rebuildWalkPath();
+  targetWalkZ = clamp(targetWalkZ, walkPath.endZ, walkPath.startZ);
+  currentWalkZ = clamp(currentWalkZ, walkPath.endZ, walkPath.startZ);
   updateSpatialIndicators(currentPose, true);
 }
 
@@ -791,7 +807,8 @@ function focusSlot(slot: ArtworkSlot, cancelTour = true): void {
   introActive = false;
   focusedSlot = slot;
   lastArtworkId = slot.artworkId;
-  targetWalkS = slot.index + 1;
+  targetWalkZ = getWalkZForSlot(slot, walkPath, isPortraitSmall());
+  currentWalkZ = targetWalkZ;
   startGlideTo(getFocusPose(slot, isPortraitSmall()));
   setHintMode(true);
   updateFocusBar(slot);
@@ -801,10 +818,11 @@ function focusSlot(slot: ArtworkSlot, cancelTour = true): void {
 function stepBackFromFocus(): void {
   stopGuidedTour();
   if (!focusedSlot) return;
-  const returnS = clamp(focusedSlot.index + 1, 0, Math.max(0, waypoints.length - 1));
+  const returnZ = getWalkZForSlot(focusedSlot, walkPath, isPortraitSmall());
   focusedSlot = null;
-  targetWalkS = returnS;
-  startGlideTo(sampleWalkPose(waypoints, returnS));
+  targetWalkZ = returnZ;
+  currentWalkZ = returnZ;
+  startGlideTo(sampleContinuousWalkPose(walkPath, returnZ, isPortraitSmall()));
   setHintMode(false);
   updateFocusBar(null);
   updateHoverPill();
@@ -867,7 +885,10 @@ let isPointerDown = false;
 let isDragging = false;
 let downX = 0;
 let downY = 0;
-let downWalkS = 0;
+let downWalkZ = 0;
+let lastDragTime = 0;
+let lastDragTargetZ = 0;
+let dragVelocityZ = 0;
 
 galleryEl.addEventListener('pointerdown', (e: PointerEvent) => {
   if (viewMode !== 'gallery' || e.button !== 0) return;
@@ -876,7 +897,10 @@ galleryEl.addEventListener('pointerdown', (e: PointerEvent) => {
   isDragging = false;
   downX = e.clientX;
   downY = e.clientY;
-  downWalkS = targetWalkS;
+  downWalkZ = targetWalkZ;
+  lastDragTime = performance.now();
+  lastDragTargetZ = targetWalkZ;
+  dragVelocityZ = 0;
   galleryEl.setPointerCapture(e.pointerId);
 });
 
@@ -884,6 +908,8 @@ galleryEl.addEventListener('pointermove', (e: PointerEvent) => {
   pointerClientX = e.clientX;
   pointerClientY = e.clientY;
   pointerInside = true;
+  parallaxTargetX = clamp((e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2, -1, 1);
+  parallaxTargetY = clamp((e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2, -1, 1);
 
   if (viewMode !== 'gallery') return;
 
@@ -895,19 +921,33 @@ galleryEl.addEventListener('pointermove', (e: PointerEvent) => {
       galleryEl.classList.add('is-dragging');
       if (focusedSlot) {
         stepBackFromFocus();
-        downWalkS = targetWalkS;
+      } else {
+        currentWalkZ = clamp(currentPose.z, walkPath.endZ, walkPath.startZ);
       }
+      downWalkZ = targetWalkZ;
+      lastDragTargetZ = targetWalkZ;
+      lastDragTime = performance.now();
       introActive = false;
       glide.active = false;
     }
 
     if (isDragging) {
-      const rate = isSmallScreen() ? 0.0068 : 0.0036;
+      const rate = isSmallScreen() ? 0.017 : 0.0105;
       const delta = Math.abs(dx) > Math.abs(dy) ? -dx : -dy;
-      const maxS = Math.max(0, waypoints.length - 1);
-      targetWalkS = clamp(downWalkS + delta * rate, 0, maxS);
+      const nextZ = clamp(downWalkZ - delta * rate, walkPath.endZ, walkPath.startZ);
+      const nowMs = performance.now();
+      const dtSec = Math.max(0.008, (nowMs - lastDragTime) / 1000);
+      dragVelocityZ = clamp((nextZ - lastDragTargetZ) / dtSec, -5.5, 5.5);
+      lastDragTime = nowMs;
+      lastDragTargetZ = nextZ;
+
+      targetWalkZ = nextZ;
       if (isReducedMotion()) {
-        Object.assign(currentPose, sampleWalkPose(waypoints, targetWalkS));
+        currentWalkZ = targetWalkZ;
+        Object.assign(
+          currentPose,
+          sampleContinuousWalkPose(walkPath, currentWalkZ, isPortraitSmall())
+        );
       }
       pillEl.classList.remove('is-visible');
       return;
@@ -922,6 +962,8 @@ galleryEl.addEventListener('pointermove', (e: PointerEvent) => {
 galleryEl.addEventListener('pointerleave', () => {
   pointerInside = false;
   hoverSlot = null;
+  parallaxTargetX = 0;
+  parallaxTargetY = 0;
   galleryEl.classList.remove('is-hovering');
   updateHoverPill();
 });
@@ -936,6 +978,10 @@ galleryEl.addEventListener('pointerup', (e: PointerEvent) => {
 
   if (isDragging) {
     isDragging = false;
+    if (!isReducedMotion() && Math.abs(dragVelocityZ) > 0.25) {
+      targetWalkZ = clamp(targetWalkZ + dragVelocityZ * 0.18, walkPath.endZ, walkPath.startZ);
+    }
+    dragVelocityZ = 0;
     return;
   }
 
@@ -959,14 +1005,22 @@ galleryEl.addEventListener(
     if (viewMode !== 'gallery') return;
     e.preventDefault();
     stopGuidedTour();
-    if (focusedSlot) stepBackFromFocus();
+    if (focusedSlot) {
+      stepBackFromFocus();
+    } else if (introActive || glide.active) {
+      currentWalkZ = clamp(currentPose.z, walkPath.endZ, walkPath.startZ);
+    }
     introActive = false;
     glide.active = false;
     const multiplier = e.deltaMode === 1 ? 33 : 1;
-    const maxS = Math.max(0, waypoints.length - 1);
-    targetWalkS = clamp(targetWalkS + e.deltaY * multiplier * 0.0022, 0, maxS);
+    const step = clamp(e.deltaY * multiplier, -140, 140) * 0.0042;
+    targetWalkZ = clamp(targetWalkZ - step, walkPath.endZ, walkPath.startZ);
     if (isReducedMotion()) {
-      Object.assign(currentPose, sampleWalkPose(waypoints, targetWalkS));
+      currentWalkZ = targetWalkZ;
+      Object.assign(
+        currentPose,
+        sampleContinuousWalkPose(walkPath, currentWalkZ, isPortraitSmall())
+      );
     }
   },
   { passive: false }
@@ -1111,8 +1165,9 @@ async function switchExhibition(
   if (viewMode !== 'gallery') {
     returnToGallery(true);
   } else {
-    targetWalkS = 0;
-    const walkDest = sampleWalkPose(waypoints, 0);
+    targetWalkZ = walkPath.startZ;
+    currentWalkZ = walkPath.startZ;
+    const walkDest = sampleContinuousWalkPose(walkPath, walkPath.startZ, isPortraitSmall());
     if (isReducedMotion()) {
       Object.assign(currentPose, walkDest);
     } else {
@@ -3078,7 +3133,7 @@ function handleResize(): void {
 
 window.addEventListener('resize', handleResize);
 smallQuery.addEventListener('change', () => {
-  rebuildWalkWaypoints();
+  rebuildWalkPath();
   if (focusedSlot && viewMode === 'gallery') {
     const pose = getFocusPose(focusedSlot, isPortraitSmall());
     Object.assign(currentPose, pose);
@@ -3094,8 +3149,9 @@ function startIntro(): void {
   veil.classList.add('is-hidden');
   document.body.classList.add('is-entered');
 
-  targetWalkS = 0;
-  const dest = sampleWalkPose(waypoints, 0);
+  targetWalkZ = walkPath.startZ;
+  currentWalkZ = walkPath.startZ;
+  const dest = sampleContinuousWalkPose(walkPath, walkPath.startZ, isPortraitSmall());
 
   if (isReducedMotion()) {
     Object.assign(currentPose, dest);
@@ -3104,10 +3160,10 @@ function startIntro(): void {
   }
 
   introFrom.x = 0;
-  introFrom.y = dest.y + 0.08;
-  introFrom.z = hallMetrics.entryZ + 1.8;
+  introFrom.y = dest.y + 0.06;
+  introFrom.z = walkPath.startZ + 1.4;
   introFrom.yaw = 0;
-  introFrom.pitch = dest.pitch - 0.02;
+  introFrom.pitch = dest.pitch - 0.015;
   Object.assign(currentPose, introFrom);
 
   introStart = performance.now();
@@ -3148,10 +3204,12 @@ function animate(now: number): void {
     return;
   }
 
+  const portrait = isPortraitSmall();
+
   if (introActive) {
-    const t = clamp((now - introStart) / 1200, 0, 1);
+    const t = clamp((now - introStart) / 1100, 0, 1);
     const ease = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-    const dest = sampleWalkPose(waypoints, targetWalkS);
+    const dest = sampleContinuousWalkPose(walkPath, targetWalkZ, portrait);
     currentPose.x = introFrom.x + (dest.x - introFrom.x) * ease;
     currentPose.y = introFrom.y + (dest.y - introFrom.y) * ease;
     currentPose.z = introFrom.z + (dest.z - introFrom.z) * ease;
@@ -3173,13 +3231,26 @@ function animate(now: number): void {
 
     if (t >= 1) glide.active = false;
   } else if (!focusedSlot) {
-    const walkTarget = sampleWalkPose(waypoints, targetWalkS);
-    const follow = isReducedMotion() ? 1 : 1 - Math.exp(-dt / 0.28);
-    currentPose.x += (walkTarget.x - currentPose.x) * follow;
-    currentPose.y += (walkTarget.y - currentPose.y) * follow;
-    currentPose.z += (walkTarget.z - currentPose.z) * follow;
-    currentPose.yaw += (walkTarget.yaw - currentPose.yaw) * follow;
-    currentPose.pitch += (walkTarget.pitch - currentPose.pitch) * follow;
+    const reduced = isReducedMotion();
+    const followZ = reduced ? 1 : 1 - Math.exp(-dt / 0.46);
+    currentWalkZ += (targetWalkZ - currentWalkZ) * followZ;
+
+    const desired = sampleContinuousWalkPose(walkPath, currentWalkZ, portrait);
+
+    const pFollow = reduced ? 1 : 1 - Math.exp(-dt / 0.25);
+    parallaxX += (parallaxTargetX - parallaxX) * pFollow;
+    parallaxY += (parallaxTargetY - parallaxY) * pFollow;
+    const extraYaw = !isSmallScreen() && pointerInside && !reduced ? -parallaxX * 0.028 : 0;
+    const extraPitch = !isSmallScreen() && pointerInside && !reduced ? -parallaxY * 0.014 : 0;
+
+    const posFollow = reduced ? 1 : 1 - Math.exp(-dt / 0.16);
+    const rotFollow = reduced ? 1 : 1 - Math.exp(-dt / 0.28);
+
+    currentPose.x += (desired.x - currentPose.x) * posFollow;
+    currentPose.y += (desired.y - currentPose.y) * posFollow;
+    currentPose.z += (desired.z - currentPose.z) * posFollow;
+    currentPose.yaw += (desired.yaw + extraYaw - currentPose.yaw) * rotFollow;
+    currentPose.pitch += (desired.pitch + extraPitch - currentPose.pitch) * rotFollow;
   }
 
   applyHallCameraPose(camera, currentPose);

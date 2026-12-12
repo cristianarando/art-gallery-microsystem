@@ -27,15 +27,6 @@ export interface HallMetrics {
   totalLength: number;
 }
 
-export interface WalkWaypoint {
-  s: number;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-}
-
 export interface GlanceNode {
   slotIndex: number;
   wall: WallSide;

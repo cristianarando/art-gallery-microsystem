@@ -4,98 +4,104 @@ import {
   type ArtworkSlot,
   type HallMetrics,
   type HallPose,
-  type WalkWaypoint
+  type WalkPath
 } from './types';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  if (edge0 === edge1) return 1;
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
-export function buildWalkWaypoints(
+export function getGlanceLead(portraitSmall: boolean): number {
+  return portraitSmall ? 3.25 : 2.85;
+}
+
+export function buildWalkPath(
   slots: ArtworkSlot[],
   metrics: HallMetrics,
   portraitSmall: boolean
-): WalkWaypoint[] {
-  const waypoints: WalkWaypoint[] = [
-    {
-      s: 0,
-      x: 0,
-      y: portraitSmall ? 1.68 : EYE_Y,
-      z: metrics.entryZ,
-      yaw: 0,
-      pitch: portraitSmall ? -0.04 : -0.02
-    }
-  ];
+): WalkPath {
+  const startZ = Math.min(metrics.backWallZ - 2.0, metrics.entryZ + 0.45);
+  const endSlot = slots.find((s) => s.wall === 'end');
+  const endZ = endSlot
+    ? endSlot.anchorZ + (portraitSmall ? 4.35 : 4.55)
+    : slots.length > 0
+      ? slots[slots.length - 1].anchorZ + 2.4
+      : startZ - 2.0;
 
-  slots.forEach((slot, idx) => {
-    const s = idx + 1;
-    if (slot.wall === 'end') {
-      const dist = portraitSmall
-        ? Math.max(5.4, slot.widthM * 2.3)
-        : Math.max(5.8, slot.widthM * 2.35);
-      waypoints.push({
-        s,
-        x: 0,
-        y: portraitSmall ? 1.64 : EYE_Y,
-        z: slot.anchorZ + dist,
-        yaw: 0,
-        pitch: portraitSmall ? -0.04 : 0
-      });
-      return;
-    }
-
-    const dirX = slot.wall === 'left' ? 1 : -1;
-    const lookSign = slot.wall === 'left' ? -1 : 1;
-    waypoints.push({
-      s,
-      x: dirX * (portraitSmall ? 0.42 : 0.55),
-      y: portraitSmall ? 1.66 : EYE_Y,
-      z: slot.anchorZ + (portraitSmall ? 3.45 : 3.2),
-      yaw: lookSign * (portraitSmall ? 0.92 : 0.78),
-      pitch: portraitSmall ? -0.03 : -0.015
-    });
-  });
-
-  return waypoints;
-}
-
-export function sampleWalkPose(waypoints: WalkWaypoint[], s: number): HallPose {
-  if (waypoints.length === 0) {
-    return { x: 0, y: EYE_Y, z: 4.5, yaw: 0, pitch: 0 };
-  }
-  const clamped = clamp(s, 0, waypoints.length - 1);
-  const i0 = Math.floor(clamped);
-  const i1 = Math.min(waypoints.length - 1, i0 + 1);
-  if (i0 === i1) {
-    const wp = waypoints[i0];
-    return { x: wp.x, y: wp.y, z: wp.z, yaw: wp.yaw, pitch: wp.pitch };
-  }
-
-  const t = clamped - i0;
-  const smooth = t * t * (3 - 2 * t);
-  const zBlend = 0.65 * t + 0.35 * smooth;
-  const a = waypoints[i0];
-  const b = waypoints[i1];
+  const lead = getGlanceLead(portraitSmall);
+  const glances = slots.map((slot) => ({
+    slotIndex: slot.index,
+    wall: slot.wall,
+    anchorZ: slot.anchorZ,
+    peakZ: slot.wall === 'end' ? endZ : slot.anchorZ + lead
+  }));
 
   return {
-    x: lerp(a.x, b.x, smooth),
-    y: lerp(a.y, b.y, smooth),
-    z: lerp(a.z, b.z, zBlend),
-    yaw: lerp(a.yaw, b.yaw, smooth),
-    pitch: lerp(a.pitch, b.pitch, smooth)
+    startZ,
+    endZ: Math.min(startZ, endZ),
+    glances
+  };
+}
+
+export function getWalkZForSlot(
+  slot: ArtworkSlot,
+  path: WalkPath,
+  portraitSmall: boolean
+): number {
+  const lead = getGlanceLead(portraitSmall);
+  const desired = slot.wall === 'end' ? path.endZ : slot.anchorZ + lead;
+  return clamp(desired, path.endZ, path.startZ);
+}
+
+export function sampleContinuousWalkPose(
+  path: WalkPath,
+  walkZ: number,
+  portraitSmall: boolean
+): HallPose {
+  const z = clamp(walkZ, path.endZ, path.startZ);
+  const sigma = portraitSmall ? 1.52 : 1.65;
+
+  let yawSum = 0;
+  let weightSum = 0;
+  for (const g of path.glances) {
+    if (g.wall === 'end') continue;
+    const d = (z - g.peakZ) / sigma;
+    const w = Math.exp(-d * d);
+    const sign = g.wall === 'left' ? -1 : 1;
+    yawSum += sign * w;
+    weightSum += w;
+  }
+
+  // Smooth C² entrance and end-wall settle envelopes
+  const entryEnv = smoothstep(path.startZ + 0.05, path.startZ - 0.95, z);
+  const endEnv = smoothstep(path.endZ - 0.05, path.endZ + 2.1, z);
+  const normalized = weightSum > 1 ? yawSum / weightSum : yawSum;
+  const effectiveBias = normalized * entryEnv * endEnv;
+
+  const maxYaw = portraitSmall ? 0.8 : 0.6;
+  const maxLatX = portraitSmall ? 0.22 : 0.28;
+
+  return {
+    x: -effectiveBias * maxLatX,
+    y: portraitSmall ? EYE_Y - 0.04 : EYE_Y,
+    z,
+    yaw: effectiveBias * maxYaw,
+    pitch: portraitSmall ? -0.025 : -0.015
   };
 }
 
 export function getFocusPose(slot: ArtworkSlot, portraitSmall: boolean): HallPose {
   const dist = portraitSmall
-    ? clamp(Math.max(slot.heightM * 2.12, slot.widthM * 2.2), 3.7, 5.8)
-    : clamp(Math.max(slot.heightM * 1.76, slot.widthM * 1.44), 2.95, 4.95);
-  const y = portraitSmall ? slot.anchorY - 0.5 : slot.anchorY - 0.24;
-  const pitch = portraitSmall ? -0.045 : -0.055;
+    ? clamp(Math.max(slot.heightM * 2.15, slot.widthM * 2.25), 3.2, 4.85)
+    : clamp(Math.max(slot.heightM * 1.78, slot.widthM * 1.48), 2.55, 4.15);
+  const y = portraitSmall ? slot.anchorY - 0.44 : slot.anchorY - 0.2;
+  const pitch = portraitSmall ? -0.045 : -0.052;
 
   if (slot.wall === 'left') {
     return { x: slot.anchorX + dist, y, z: slot.anchorZ, yaw: -Math.PI / 2, pitch };
@@ -122,7 +128,6 @@ export function getProjectedArtworkRect(
   camera.updateMatrixWorld();
   slot.printMesh.updateWorldMatrix(true, false);
 
-  // printMesh has unit PlaneGeometry(1,1) scaled by (widthM, heightM, 1)
   const corners = [
     new THREE.Vector3(-0.5, -0.5, 0),
     new THREE.Vector3(0.5, -0.5, 0),

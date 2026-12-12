@@ -2,10 +2,21 @@ import { defineMiddleware } from 'astro:middleware';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export const onRequest = defineMiddleware(async (context, next) => {
-  const { request } = context;
+function isPublicSeoPagePath(pathname: string): boolean {
+  return (
+    pathname === '/exhibitions' ||
+    pathname === '/artists' ||
+    pathname.startsWith('/artwork/') ||
+    pathname.startsWith('/exhibition/') ||
+    pathname.startsWith('/artist/')
+  );
+}
 
-  if (!SAFE_METHODS.has(request.method.toUpperCase())) {
+export const onRequest = defineMiddleware(async (context, next) => {
+  const { request, url } = context;
+  const method = request.method.toUpperCase();
+
+  if (!SAFE_METHODS.has(method)) {
     const secFetchSite = request.headers.get('sec-fetch-site');
     if (secFetchSite === 'cross-site') {
       return new Response(JSON.stringify({ error: 'Cross-site request forbidden' }), {
@@ -39,5 +50,28 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
-  return next();
+  const response = await next();
+  const headers = new Headers(response.headers);
+
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('X-Frame-Options', 'SAMEORIGIN');
+
+  const pathname = url.pathname;
+  const isApi = pathname.startsWith('/api/');
+  const isUploads = pathname.startsWith('/api/uploads/');
+
+  if (pathname.startsWith('/admin') || (isApi && !isUploads)) {
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+  } else if (method === 'GET' && response.status === 200 && isPublicSeoPagePath(pathname)) {
+    if (!headers.has('Cache-Control')) {
+      headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    }
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 });

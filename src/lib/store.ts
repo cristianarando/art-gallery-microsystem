@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getDb } from './db';
+import { slugifyText } from './seo';
 import {
   buildEmailOrderUrl,
   buildInquiryConciergeUrls,
@@ -9,6 +10,7 @@ import {
   normalizeLineOptionsForArtwork
 } from './pricing';
 import type {
+  ArtistProfile,
   Artwork,
   ArtworkStatus,
   ArtworkType,
@@ -128,27 +130,16 @@ function mapOrderItemRow(row: Record<string, unknown>): OrderLineItem {
   };
 }
 
-function slugify(text: string): string {
-  return (
-    text
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 64) || 'item'
-  );
-}
-
 function ensureUniqueSlug(table: 'artworks' | 'exhibitions', baseSlug: string, excludeId?: number): string {
   const db = getDb();
-  let candidate = slugify(baseSlug);
+  let candidate = slugifyText(baseSlug);
   let suffix = 2;
   while (true) {
     const existing = excludeId
       ? db.prepare(`SELECT id FROM ${table} WHERE slug = ? AND id != ?`).get(candidate, excludeId)
       : db.prepare(`SELECT id FROM ${table} WHERE slug = ?`).get(candidate);
     if (!existing) return candidate;
-    candidate = `${slugify(baseSlug)}-${suffix++}`;
+    candidate = `${slugifyText(baseSlug)}-${suffix++}`;
   }
 }
 
@@ -1199,4 +1190,158 @@ export function updateInquiryStatus(id: number, status: InquiryStatus): Inquiry 
   const db = getDb();
   db.prepare('UPDATE inquiries SET status = ? WHERE id = ?').run(status, id);
   return getInquiryById(id);
+}
+
+/* ============================================================================
+   Public SEO SSR Queries (Artworks, Exhibitions, Artists, Sitemap)
+   ============================================================================ */
+export interface PublicArtworkDetail {
+  artwork: Artwork;
+  exhibition: Exhibition | null;
+  artistSlug: string;
+  relatedInExhibition: Artwork[];
+  relatedByArtist: Artwork[];
+}
+
+export interface PublicExhibitionDetail {
+  exhibition: Exhibition;
+  artworks: Artwork[];
+  otherExhibitions: Exhibition[];
+}
+
+export interface SeoSitemapSnapshot {
+  settings: ExhibitionSettings;
+  artworks: Artwork[];
+  exhibitions: Exhibition[];
+  artists: ArtistProfile[];
+}
+
+function getAllPublicArtworks(): Artwork[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT a.*, e.slug AS exhibition_slug, e.title AS exhibition_title, e.status AS exhibition_status
+       FROM artworks a
+       LEFT JOIN exhibitions e ON a.exhibition_id = e.id
+       WHERE a.visible = 1 AND (e.id IS NULL OR e.status != 'draft')
+       ORDER BY a.featured DESC, a.display_order ASC, a.id ASC`
+    )
+    .all();
+  return rows.map(mapArtworkRow);
+}
+
+export function getPublicArtworkDetailBySlug(slug: string): PublicArtworkDetail | null {
+  const clean = slug.trim();
+  if (!clean) return null;
+  const publicArtworks = getAllPublicArtworks();
+  const artwork = publicArtworks.find((a) => a.slug === clean);
+  if (!artwork) return null;
+
+  const exhibitions = listExhibitions(false);
+  const exhibition =
+    (artwork.exhibitionId ? exhibitions.find((e) => e.id === artwork.exhibitionId) : null) ||
+    exhibitions.find((e) => e.isPrimary) ||
+    exhibitions[0] ||
+    null;
+
+  const relatedInExhibition = publicArtworks
+    .filter((a) => a.id !== artwork.id && (artwork.exhibitionId ? a.exhibitionId === artwork.exhibitionId : true))
+    .slice(0, 4);
+
+  const artistSlug = slugifyText(artwork.artist);
+  const relatedByArtist = publicArtworks.filter(
+    (a) => a.id !== artwork.id && slugifyText(a.artist) === artistSlug
+  );
+
+  return {
+    artwork,
+    exhibition,
+    artistSlug,
+    relatedInExhibition,
+    relatedByArtist
+  };
+}
+
+export function getPublicExhibitionDetailBySlug(slug: string): PublicExhibitionDetail | null {
+  const clean = slug.trim();
+  if (!clean) return null;
+  const exhibitions = listExhibitions(false);
+  const exhibition = exhibitions.find((e) => e.slug === clean);
+  if (!exhibition) return null;
+
+  const publicArtworks = getAllPublicArtworks();
+  const artworks = publicArtworks.filter((a) => a.exhibitionId === exhibition.id);
+  const otherExhibitions = exhibitions.filter((e) => e.id !== exhibition.id);
+
+  return {
+    exhibition,
+    artworks,
+    otherExhibitions
+  };
+}
+
+export function listPublicArtists(): ArtistProfile[] {
+  const publicArtworks = getAllPublicArtworks();
+  const exhibitions = listExhibitions(false);
+  const exById = new Map<number, Exhibition>(exhibitions.map((e) => [e.id, e]));
+  const grouped = new Map<string, Artwork[]>();
+
+  for (const work of publicArtworks) {
+    const key = slugifyText(work.artist);
+    const list = grouped.get(key) || [];
+    list.push(work);
+    grouped.set(key, list);
+  }
+
+  const profiles: ArtistProfile[] = [];
+  for (const [slug, works] of grouped.entries()) {
+    const first = works[0];
+    const exIds = new Set<number>();
+    const artistExhibitions: Exhibition[] = [];
+    for (const w of works) {
+      if (w.exhibitionId && exById.has(w.exhibitionId) && !exIds.has(w.exhibitionId)) {
+        exIds.add(w.exhibitionId);
+        artistExhibitions.push(exById.get(w.exhibitionId)!);
+      }
+    }
+
+    const availableCount = works.filter((w) => w.status !== 'sold_out' && w.editionStock > 0).length;
+    const latestUpdatedAt = works
+      .map((w) => w.updatedAt || w.createdAt || '')
+      .filter(Boolean)
+      .sort()
+      .pop();
+
+    const bio =
+      works.map((w) => w.artistBio.trim()).find((b) => b.length > 0) ||
+      `${first.artist} is a visual artist represented by Aurelia Gallery.`;
+
+    profiles.push({
+      slug,
+      name: first.artist,
+      bio,
+      coverImage: first.imageUrl,
+      artworkCount: works.length,
+      availableCount,
+      exhibitions: artistExhibitions,
+      artworks: works,
+      latestUpdatedAt
+    });
+  }
+
+  return profiles.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function getPublicArtistBySlug(slug: string): ArtistProfile | null {
+  const clean = slugifyText(slug);
+  return listPublicArtists().find((a) => a.slug === clean) ?? null;
+}
+
+export function getSeoSitemapSnapshot(): SeoSitemapSnapshot {
+  return {
+    settings: getExhibitionSettings(),
+    artworks: getAllPublicArtworks(),
+    exhibitions: listExhibitions(false),
+    artists: listPublicArtists()
+  };
 }

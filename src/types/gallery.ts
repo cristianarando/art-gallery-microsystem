@@ -208,3 +208,29 @@ export interface DashboardStats {
   totalInquiries: number;
   openInquiries: number;
 }
+
+export interface ArtistProfile {
+  slug: string;
+  name: string;
+  bio: string;
+  coverImage: string;
+  artworkCount: number;
+  availableCount: number;
+  exhibitions: Exhibition[];
+  artworks: Artwork[];
+  latestUpdatedAt?: string;
+}
+
+export interface SeoMeta {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  ogType?: 'website' | 'product' | 'article' | 'profile';
+  ogImage?: string;
+  ogImageAlt?: string;
+  noindex?: boolean;
+  priceUsd?: number;
+  availability?: 'instock' | 'oos';
+  preloadImage?: string;
+  jsonLd?: Record<string, unknown>;
+}

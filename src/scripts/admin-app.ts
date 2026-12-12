@@ -1,4 +1,10 @@
+import {
+  formatBrandDisplayName,
+  isValidBrandAssetUrl,
+  resolveBrandOgImage
+} from '../lib/brand';
 import { calculateArtworkPrice, escapeHtml } from '../lib/pricing';
+import { renderBrandMarkInto, syncDocumentFavicon } from './brand-dom';
 import type {
   Artwork,
   DashboardStats,
@@ -112,6 +118,15 @@ if (stateScript?.textContent) {
   const refreshInquiriesBtn = document.getElementById('refresh-inquiries-btn') as HTMLButtonElement;
 
   const settingsForm = document.getElementById('settings-form') as HTMLFormElement;
+  const adminBrandMarkSlot = document.getElementById('admin-brand-mark-slot') as HTMLElement | null;
+  const adminBrandLogoText = document.getElementById('admin-brand-logo-text') as HTMLElement | null;
+  const setBrandInput = document.getElementById('set-brand') as HTMLInputElement;
+  const setLogoUrlInput = document.getElementById('set-logo-url') as HTMLInputElement;
+  const setFaviconUrlInput = document.getElementById('set-favicon-url') as HTMLInputElement;
+  const setOgUrlInput = document.getElementById('set-og-url') as HTMLInputElement;
+  const previewBrandLogo = document.getElementById('preview-brand-logo') as HTMLElement;
+  const previewBrandFavicon = document.getElementById('preview-brand-favicon') as HTMLElement;
+  const previewBrandOg = document.getElementById('preview-brand-og') as HTMLElement;
   const promoCodesEditor = document.getElementById('promo-codes-editor') as HTMLElement;
   const addPromoCodeBtn = document.getElementById('add-promo-code-btn') as HTMLButtonElement;
   const passwordForm = document.getElementById('password-form') as HTMLFormElement;
@@ -787,10 +802,11 @@ if (stateScript?.textContent) {
 
     ordersListEl.innerHTML = state.orders
       .map((order) => {
+        const brandDisplay = formatBrandDisplayName(state.exhibition.brand);
         const phoneDigits = (order.customerPhone || '').replace(/\D/g, '');
         const waReply = phoneDigits
           ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
-              `Hello ${order.customerName}, regarding your Aurelia Gallery order #${order.orderNumber}...`
+              `Hello ${order.customerName}, regarding your ${brandDisplay} order #${order.orderNumber}...`
             )}`
           : '';
         return `
@@ -883,6 +899,7 @@ if (stateScript?.textContent) {
 
     inquiriesListEl.innerHTML = state.inquiries
       .map((inq) => {
+        const brandDisplay = formatBrandDisplayName(state.exhibition.brand);
         const typeLabel =
           inq.type === 'similar_work' ? 'COLLECTED WORK LEAD' : 'PRIVATE ART ADVISORY';
         const statusCls =
@@ -890,7 +907,7 @@ if (stateScript?.textContent) {
         const phoneDigits = (inq.customerPhone || '').replace(/\D/g, '');
         const waReply = phoneDigits
           ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
-              `Hello ${inq.customerName}, thank you for contacting Aurelia Gallery Curatorial Desk (#${inq.inquiryNumber}).`
+              `Hello ${inq.customerName}, thank you for contacting ${brandDisplay} Curatorial Desk (#${inq.inquiryNumber}).`
             )}`
           : '';
         return `
@@ -916,7 +933,7 @@ if (stateScript?.textContent) {
                     ? `<a href="${escapeHtml(waReply)}" target="_blank" rel="noopener" class="btn btn--sm">WhatsApp ↗</a>`
                     : ''
                 }
-                <a href="mailto:${escapeHtml(inq.customerEmail)}?subject=${encodeURIComponent(`Re: Aurelia Inquiry #${inq.inquiryNumber}`)}" class="btn btn--sm">Email ↗</a>
+                <a href="mailto:${escapeHtml(inq.customerEmail)}?subject=${encodeURIComponent(`Re: ${state.exhibition.brand} Inquiry #${inq.inquiryNumber}`)}" class="btn btn--sm">Email ↗</a>
               </div>
             </div>
             <div class="order-card__body">
@@ -985,9 +1002,29 @@ if (stateScript?.textContent) {
       .join('');
   }
 
+  function renderBrandAssetsPreview(): void {
+    const brandVal = setBrandInput.value.trim() || state.exhibition.brand;
+    renderBrandMarkInto(previewBrandLogo, brandVal, setLogoUrlInput.value);
+    renderBrandMarkInto(previewBrandFavicon, brandVal, setFaviconUrlInput.value);
+
+    const primaryCover =
+      state.exhibitions.find((e) => e.isPrimary)?.coverImage || state.artworks[0]?.imageUrl || '';
+    const rawOg = setOgUrlInput.value.trim();
+    const safeOg = isValidBrandAssetUrl(rawOg) ? rawOg : '';
+    const resolvedOg = resolveBrandOgImage({ brand: brandVal, ogImageUrl: safeOg }, primaryCover);
+    const ogImg = document.createElement('img');
+    ogImg.src = resolvedOg.url;
+    ogImg.alt = 'Social OG card preview';
+    ogImg.decoding = 'async';
+    previewBrandOg.replaceChildren(ogImg);
+  }
+
   function hydrateSettingsForm(): void {
     const ex = state.exhibition;
-    (document.getElementById('set-brand') as HTMLInputElement).value = ex.brand;
+    setBrandInput.value = ex.brand;
+    setLogoUrlInput.value = ex.logoUrl || '';
+    setFaviconUrlInput.value = ex.faviconUrl || '';
+    setOgUrlInput.value = ex.ogImageUrl || '';
     (document.getElementById('set-title') as HTMLInputElement).value = ex.title;
     (document.getElementById('set-page-title') as HTMLInputElement).value = ex.pageTitle;
     (document.getElementById('set-kicker') as HTMLInputElement).value = ex.kicker;
@@ -1006,7 +1043,57 @@ if (stateScript?.textContent) {
     (document.getElementById('set-framed-ship') as HTMLInputElement).value = String(
       ex.framedShippingFeeUsd
     );
+    renderBrandAssetsPreview();
     renderPromoCodesEditor();
+  }
+
+  const brandAssetSlots = [
+    {
+      label: 'Brand logo',
+      input: setLogoUrlInput,
+      fileInput: document.getElementById('file-brand-logo') as HTMLInputElement,
+      uploadBtn: document.getElementById('btn-upload-logo') as HTMLButtonElement,
+      resetBtn: document.getElementById('btn-reset-logo') as HTMLButtonElement
+    },
+    {
+      label: 'Custom favicon',
+      input: setFaviconUrlInput,
+      fileInput: document.getElementById('file-brand-favicon') as HTMLInputElement,
+      uploadBtn: document.getElementById('btn-upload-favicon') as HTMLButtonElement,
+      resetBtn: document.getElementById('btn-reset-favicon') as HTMLButtonElement
+    },
+    {
+      label: 'Social OG card',
+      input: setOgUrlInput,
+      fileInput: document.getElementById('file-brand-og') as HTMLInputElement,
+      uploadBtn: document.getElementById('btn-upload-og') as HTMLButtonElement,
+      resetBtn: document.getElementById('btn-reset-og') as HTMLButtonElement
+    }
+  ];
+
+  setBrandInput.addEventListener('input', renderBrandAssetsPreview);
+
+  for (const slot of brandAssetSlots) {
+    slot.uploadBtn.addEventListener('click', () => slot.fileInput.click());
+    slot.fileInput.addEventListener('change', async () => {
+      const file = slot.fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const url = await uploadImageFile(file);
+        slot.input.value = url;
+        renderBrandAssetsPreview();
+        showToast(`${slot.label} uploaded to local storage`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : `${slot.label} upload failed.`);
+      } finally {
+        slot.fileInput.value = '';
+      }
+    });
+    slot.resetBtn.addEventListener('click', () => {
+      slot.input.value = '';
+      renderBrandAssetsPreview();
+    });
+    slot.input.addEventListener('input', renderBrandAssetsPreview);
   }
 
   function collectPromoCodesFromDOM(): PromoCode[] {
@@ -1047,6 +1134,9 @@ if (stateScript?.textContent) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         brand: String(fd.get('brand') || ''),
+        logoUrl: String(fd.get('logoUrl') || '').trim(),
+        faviconUrl: String(fd.get('faviconUrl') || '').trim(),
+        ogImageUrl: String(fd.get('ogImageUrl') || '').trim(),
         title: String(fd.get('title') || ''),
         pageTitle: String(fd.get('pageTitle') || ''),
         kicker: String(fd.get('kicker') || ''),
@@ -1070,10 +1160,29 @@ if (stateScript?.textContent) {
       state.exhibition = updated.exhibition;
       state.promoCodes = updated.promoCodes;
       hydrateSettingsForm();
+      renderBrandMarkInto(
+        adminBrandMarkSlot,
+        updated.exhibition.brand,
+        updated.exhibition.logoUrl
+      );
+      if (adminBrandLogoText) {
+        adminBrandLogoText.textContent = updated.exhibition.brand;
+      }
+      document.title = `${formatBrandDisplayName(updated.exhibition.brand)} — Curator Admin Portal`;
+      syncDocumentFavicon(updated.exhibition.brand, updated.exhibition.faviconUrl);
+      renderOrdersList();
+      renderInquiriesList();
       broadcastCatalogChange();
-      showToast('Store & promo settings saved');
+      showToast('Store & brand settings saved');
     } else {
-      showToast('Failed to save settings');
+      let msg = 'Failed to save settings';
+      try {
+        const errData = (await res.json()) as { error?: string };
+        if (errData.error) msg = errData.error;
+      } catch {
+        // ignore JSON parse error
+      }
+      showToast(msg);
     }
   });
 

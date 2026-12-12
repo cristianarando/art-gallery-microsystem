@@ -74,11 +74,18 @@ a {
   box-shadow: 0 20px 50px rgba(58, 53, 80, 0.08);
 }
 
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
 .login-brand {
   font-family: var(--font-serif);
   font-weight: 500;
   font-size: 22px;
-  margin: 0 0 6px;
+  margin: 0;
 }
 
 .login-title {
@@ -130,8 +137,32 @@ a {
 
 .admin-brand {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  display: block;
+}
+
+.brand-logo-img {
+  height: 24px;
+  width: auto;
+  max-width: 100px;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .admin-brand__logo {
@@ -547,6 +578,113 @@ th {
   margin-bottom: 8px;
 }
 
+.brand-assets-section {
+  margin: 16px 0 18px;
+  padding: 14px;
+  background: var(--wall);
+  border: 1px solid var(--ink-15);
+}
+
+.brand-assets-section__head {
+  margin-bottom: 12px;
+}
+
+.brand-assets-section__head h4 {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brand-assets-section__note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-60);
+}
+
+.brand-assets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.brand-asset-card {
+  background: var(--page);
+  border: 1px solid var(--ink-15);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-asset-card__label {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-60);
+}
+
+.brand-asset-card__preview {
+  height: 76px;
+  border: 1px dashed var(--ink-15);
+  background:
+    linear-gradient(45deg, rgba(58, 53, 80, 0.035) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(58, 53, 80, 0.035) 25%, transparent 25%),
+    var(--wall);
+  background-size: 14px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.brand-asset-card__preview .brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.brand-asset-card__preview .brand-logo-img,
+.brand-asset-card__preview img {
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
+  width: auto;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+}
+
+.brand-asset-card__preview--og img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: cover;
+  aspect-ratio: 16 / 9;
+  border-radius: 3px;
+}
+
+.brand-asset-card__input {
+  font-size: 11px;
+  padding: 7px 8px;
+}
+
+.brand-asset-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.brand-asset-card__actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
+}
+
 /* ==========================================================================
    Editor Modal & Dropzone
    ========================================================================== */
@@ -906,6 +1044,16 @@ th {
     height: 84px;
     margin-bottom: 0;
     flex-shrink: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .brand-assets-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-asset-card__actions .btn {
+    min-height: 40px;
   }
 }
 

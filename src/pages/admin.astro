@@ -1,5 +1,8 @@
 ---
+import BrandFavicons from '../components/BrandFavicons.astro';
+import BrandMark from '../components/BrandMark.astro';
 import { getAndRefreshAdminSession, isUsingDefaultCredentials } from '../lib/auth';
+import { formatBrandDisplayName } from '../lib/brand';
 import { DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD } from '../lib/db';
 import {
   getAllArtworks,
@@ -14,6 +17,8 @@ import '../styles/admin.css';
 
 const session = getAndRefreshAdminSession(Astro.cookies, Astro.request);
 const usingDefaults = isUsingDefaultCredentials();
+const settings = getExhibitionSettings();
+const brandDisplay = formatBrandDisplayName(settings.brand);
 
 const initialAdminData = session
   ? {
@@ -23,7 +28,7 @@ const initialAdminData = session
       exhibitions: listExhibitions(true),
       orders: listOrders(),
       inquiries: listInquiries(),
-      exhibition: getExhibitionSettings(),
+      exhibition: settings,
       promoCodes: listPromoCodes(false),
       stats: getDashboardStats()
     }
@@ -39,14 +44,11 @@ const safeAdminJson = initialAdminData
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Aurelia Gallery — Curator Admin Portal</title>
-    <meta name="description" content="Curator Studio administration portal for Aurelia Gallery." />
+    <title>{brandDisplay} — Curator Admin Portal</title>
+    <meta name="description" content={`Curator Studio administration portal for ${brandDisplay}.`} />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#F4F2EE" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <BrandFavicons brand={settings.brand} faviconUrl={settings.faviconUrl} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -58,7 +60,10 @@ const safeAdminJson = initialAdminData
     {!session ? (
       <main class="login-shell">
         <div class="login-card">
-          <p class="login-brand">Aurelia</p>
+          <div class="login-brand-row">
+            <BrandMark brand={settings.brand} logoUrl={settings.logoUrl} />
+            <p class="login-brand">{settings.brand}</p>
+          </div>
           <h1 class="login-title">Curator Admin</h1>
           <p class="login-sub">
             Sign in to curate seasonal 3D exhibitions, manage original 1/1 works &amp; archival
@@ -83,7 +88,7 @@ const safeAdminJson = initialAdminData
                 type="email"
                 required
                 autocomplete="username"
-                placeholder="admin@aureliagallery.art"
+                placeholder={settings.contactEmail || 'curator@gallery.art'}
               />
             </div>
 
@@ -121,7 +126,10 @@ const safeAdminJson = initialAdminData
         <header class="admin-header">
           <div class="admin-header__inner">
             <div class="admin-brand">
-              <span class="admin-brand__logo">Aurelia</span>
+              <span id="admin-brand-mark-slot" class="brand-mark-slot">
+                <BrandMark brand={settings.brand} logoUrl={settings.logoUrl} />
+              </span>
+              <span class="admin-brand__logo" id="admin-brand-logo-text">{settings.brand}</span>
               <span class="admin-brand__tag">Curator Admin Studio</span>
             </div>
 
@@ -388,6 +396,96 @@ const safeAdminJson = initialAdminData
                 <div class="field">
                   <label for="set-desc">Global Gallery SEO Description</label>
                   <textarea class="textarea" id="set-desc" name="description" rows="2" required></textarea>
+                </div>
+
+                <div class="brand-assets-section">
+                  <div class="brand-assets-section__head">
+                    <h4 class="mono">Brand Identity &amp; Social Assets</h4>
+                    <p class="brand-assets-section__note">
+                      Leave Logo or Favicon blank to auto-generate an obsidian &amp; brass monogram
+                      from the first letter of your Gallery Brand.
+                    </p>
+                  </div>
+
+                  <div class="brand-assets-grid">
+                    <div class="brand-asset-card">
+                      <span class="brand-asset-card__label mono">Brand Logo</span>
+                      <div class="brand-asset-card__preview" id="preview-brand-logo"></div>
+                      <input
+                        class="input input--mono brand-asset-card__input"
+                        id="set-logo-url"
+                        name="logoUrl"
+                        placeholder="Auto monogram (or /api/uploads/…)"
+                      />
+                      <input
+                        type="file"
+                        id="file-brand-logo"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                      />
+                      <div class="brand-asset-card__actions">
+                        <button type="button" class="btn btn--sm" id="btn-upload-logo">
+                          Upload Logo
+                        </button>
+                        <button type="button" class="btn btn--sm" id="btn-reset-logo">
+                          Use Auto Monogram
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="brand-asset-card">
+                      <span class="brand-asset-card__label mono">Custom Favicon</span>
+                      <div class="brand-asset-card__preview" id="preview-brand-favicon"></div>
+                      <input
+                        class="input input--mono brand-asset-card__input"
+                        id="set-favicon-url"
+                        name="faviconUrl"
+                        placeholder="Dynamic /favicon.svg (or /api/uploads/…)"
+                      />
+                      <input
+                        type="file"
+                        id="file-brand-favicon"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                      />
+                      <div class="brand-asset-card__actions">
+                        <button type="button" class="btn btn--sm" id="btn-upload-favicon">
+                          Upload Favicon
+                        </button>
+                        <button type="button" class="btn btn--sm" id="btn-reset-favicon">
+                          Reset Auto
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="brand-asset-card">
+                      <span class="brand-asset-card__label mono">Social / OG Share Card (1200×630)</span>
+                      <div
+                        class="brand-asset-card__preview brand-asset-card__preview--og"
+                        id="preview-brand-og"
+                      ></div>
+                      <input
+                        class="input input--mono brand-asset-card__input"
+                        id="set-og-url"
+                        name="ogImageUrl"
+                        placeholder="Default gallery card (or /api/uploads/…)"
+                      />
+                      <input
+                        type="file"
+                        id="file-brand-og"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                      />
+                      <div class="brand-asset-card__actions">
+                        <button type="button" class="btn btn--sm" id="btn-upload-og">
+                          Upload OG Card
+                        </button>
+                        <button type="button" class="btn btn--sm" id="btn-reset-og">
+                          Reset Default
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="field">

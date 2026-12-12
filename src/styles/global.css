@@ -183,6 +183,12 @@ body.room-nocturne .nav {
   gap: 9px;
 }
 
+.brand-mark-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .brand-mark {
   width: 22px;
   height: 22px;
@@ -191,12 +197,26 @@ body.room-nocturne .nav {
   display: block;
 }
 
+.brand-logo-img {
+  height: 24px;
+  width: auto;
+  max-width: 112px;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+  flex-shrink: 0;
+}
+
 body.room-nocturne .brand-mark__bg {
   fill: #F4F1EA;
 }
 
 body.room-nocturne .brand-mark__glyph {
   stroke: #141312;
+}
+
+body.room-nocturne .brand-mark__text {
+  fill: #141312;
 }
 
 .nav__links {

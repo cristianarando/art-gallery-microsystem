@@ -1,4 +1,7 @@
 ---
+import BrandFavicons from '../components/BrandFavicons.astro';
+import BrandMark from '../components/BrandMark.astro';
+import { formatBrandDisplayName, resolveBrandOgImage } from '../lib/brand';
 import { getSiteOrigin, toAbsoluteUrl, truncateMeta } from '../lib/seo';
 import { getExhibitionSettings, listExhibitions, listPublicArtists } from '../lib/store';
 import type { SeoMeta } from '../types/gallery';
@@ -14,17 +17,21 @@ const settings = getExhibitionSettings();
 const exhibitions = listExhibitions(false);
 const artists = listPublicArtists().slice(0, 6);
 
+const brandDisplay = formatBrandDisplayName(settings.brand);
 const origin = getSiteOrigin(Astro.site);
 const canonicalUrl = toAbsoluteUrl(seo.canonicalPath, origin);
 const usesDefaultOg = !seo.ogImage;
-const ogImage = toAbsoluteUrl(seo.ogImage || '/og-default.png', origin);
-const ogImageWidth = seo.ogImageWidth ?? (usesDefaultOg ? 1200 : undefined);
-const ogImageHeight = seo.ogImageHeight ?? (usesDefaultOg ? 630 : undefined);
-const ogImageType = seo.ogImageType ?? (usesDefaultOg ? 'image/png' : undefined);
+const defaultOg = usesDefaultOg
+  ? resolveBrandOgImage(settings, exhibitions[0]?.coverImage)
+  : null;
+const ogImage = toAbsoluteUrl(seo.ogImage || defaultOg?.url || '/og-default.png', origin);
+const ogImageWidth = seo.ogImageWidth ?? (usesDefaultOg ? defaultOg?.width : undefined);
+const ogImageHeight = seo.ogImageHeight ?? (usesDefaultOg ? defaultOg?.height : undefined);
+const ogImageType = seo.ogImageType ?? (usesDefaultOg ? defaultOg?.type : undefined);
 const metaDescription = truncateMeta(seo.description || settings.description, 158);
 const metaKeywords =
   seo.keywords ||
-  `${settings.brand} Gallery, curated contemporary art, 3D exhibition viewing room, museum archival editions, original canvases`;
+  `${brandDisplay}, curated contemporary art, 3D exhibition viewing room, museum archival editions, original canvases`;
 const robotsContent = seo.noindex
   ? 'noindex, follow'
   : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
@@ -41,7 +48,7 @@ const jsonLdString = seo.jsonLd ? JSON.stringify(seo.jsonLd).replace(/</g, '\\u0
     <title>{seo.title}</title>
     <meta name="description" content={metaDescription} />
     <meta name="keywords" content={metaKeywords} />
-    <meta name="author" content={`${settings.brand} Gallery`} />
+    <meta name="author" content={brandDisplay} />
     <meta name="apple-mobile-web-app-title" content={settings.brand} />
     <meta name="robots" content={robotsContent} />
     <link rel="canonical" href={canonicalUrl} />
@@ -51,14 +58,11 @@ const jsonLdString = seo.jsonLd ? JSON.stringify(seo.jsonLd).replace(/</g, '\\u0
     <link rel="manifest" href="/manifest.webmanifest" />
     {seo.preloadImage && <link rel="preload" as="image" href={toAbsoluteUrl(seo.preloadImage, origin)} fetchpriority="high" />}
 
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <BrandFavicons brand={settings.brand} faviconUrl={settings.faviconUrl} />
 
     <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:site_name" content={`${settings.brand} Gallery`} />
+    <meta property="og:site_name" content={brandDisplay} />
     <meta property="og:title" content={seo.title} />
     <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={canonicalUrl} />
@@ -98,13 +102,7 @@ const jsonLdString = seo.jsonLd ? JSON.stringify(seo.jsonLd).replace(/</g, '\\u0
     <header class="seo-nav">
       <div class="seo-nav__inner">
         <a href="/" class="seo-brand">
-          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-            <rect x="0" y="0" width="64" height="64" rx="14" fill="#171615" />
-            <rect x="4.5" y="4.5" width="55" height="55" rx="10" fill="none" stroke="#9A7B4F" stroke-opacity="0.72" stroke-width="1.5" />
-            <path d="M17.5 48.5L32 14.5L46.5 48.5" fill="none" stroke="#F9F8F5" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M22.5 37.5H41.5" fill="none" stroke="#9A7B4F" stroke-width="3.2" stroke-linecap="round" />
-            <path d="M14 48.5H21.5M42.5 48.5H50" fill="none" stroke="#F9F8F5" stroke-width="2.6" stroke-linecap="round" />
-          </svg>
+          <BrandMark brand={settings.brand} logoUrl={settings.logoUrl} />
           <span>{settings.brand}</span>
         </a>
         <nav class="seo-nav__links" aria-label="Gallery directory navigation">
@@ -129,14 +127,8 @@ const jsonLdString = seo.jsonLd ? JSON.stringify(seo.jsonLd).replace(/</g, '\\u0
       <div class="seo-footer__inner">
         <div>
           <a href="/" class="seo-brand">
-            <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-              <rect x="0" y="0" width="64" height="64" rx="14" fill="#171615" />
-              <rect x="4.5" y="4.5" width="55" height="55" rx="10" fill="none" stroke="#9A7B4F" stroke-opacity="0.72" stroke-width="1.5" />
-              <path d="M17.5 48.5L32 14.5L46.5 48.5" fill="none" stroke="#F9F8F5" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M22.5 37.5H41.5" fill="none" stroke="#9A7B4F" stroke-width="3.2" stroke-linecap="round" />
-              <path d="M14 48.5H21.5M42.5 48.5H50" fill="none" stroke="#F9F8F5" stroke-width="2.6" stroke-linecap="round" />
-            </svg>
-            <span>{settings.brand} Gallery</span>
+            <BrandMark brand={settings.brand} logoUrl={settings.logoUrl} />
+            <span>{brandDisplay}</span>
           </a>
           <p style="font-size:13.5px;color:var(--ink-60);margin:10px 0 12px;max-width:44ch">
             {settings.description}

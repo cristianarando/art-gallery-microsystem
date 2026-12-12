@@ -1,26 +1,24 @@
 ---
 import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { formatBrandDisplayName } from '../../lib/brand';
 import { buildDirectoryJsonLd, getSiteOrigin } from '../../lib/seo';
 import { getExhibitionSettings, listExhibitions } from '../../lib/store';
 
 const settings = getExhibitionSettings();
+const brandDisplay = formatBrandDisplayName(settings.brand);
 const exhibitions = listExhibitions(false);
 const origin = getSiteOrigin(Astro.site);
 
 const seo = {
-  title: `Curated Exhibitions & Seasonal Salons — ${settings.brand} Gallery`,
-  description: `Explore current, archived, and upcoming exhibitions curated by ${settings.brand} Gallery. Walk each salon inside our 3D Chelsea White-Cube viewing room.`,
+  title: `Curated Exhibitions & Seasonal Salons — ${brandDisplay}`,
+  description: `Explore current, archived, and upcoming exhibitions curated by ${brandDisplay}. Walk each salon inside our 3D Chelsea White-Cube viewing room.`,
   canonicalPath: '/exhibitions',
-  ogImage: '/og-default.png',
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
-  ogImageType: 'image/png',
-  ogImageAlt: `${settings.brand} Gallery Seasonal Exhibitions`,
-  keywords: `${settings.brand} Gallery, curated exhibitions, seasonal salon, 3D viewing room`,
+  ogImageAlt: `${brandDisplay} Seasonal Exhibitions`,
+  keywords: `${brandDisplay}, curated exhibitions, seasonal salon, 3D viewing room`,
   jsonLd: buildDirectoryJsonLd(
     origin,
     settings,
-    `${settings.brand} Gallery Exhibitions`,
+    `${brandDisplay} Exhibitions`,
     '/exhibitions',
     'Exhibitions',
     exhibitions.map((e) => ({ name: e.title, path: `/exhibition/${e.slug}` }))

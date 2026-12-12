@@ -79,6 +79,16 @@ img {
   display: block;
 }
 
+.brand-logo-img {
+  height: 24px;
+  width: auto;
+  max-width: 112px;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+  flex-shrink: 0;
+}
+
 .seo-nav__links {
   display: flex;
   align-items: center;

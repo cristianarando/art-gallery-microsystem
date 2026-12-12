@@ -41,7 +41,7 @@ const safeInitialJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
     activeExhibition={catalog.activeExhibition}
     exhibitions={catalog.exhibitions}
   />
-  <ArtworkDetail />
+  <ArtworkDetail brand={catalog.exhibition.brand} />
   <CatalogList
     artworks={catalog.artworks}
     exhibitions={catalog.exhibitions}

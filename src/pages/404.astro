@@ -1,12 +1,13 @@
 ---
 import SeoPageLayout from '../layouts/SeoPageLayout.astro';
+import { formatBrandDisplayName } from '../lib/brand';
 import { getExhibitionSettings } from '../lib/store';
 
 Astro.response.status = 404;
 
 const settings = getExhibitionSettings();
 const seo = {
-  title: `Page Not Found — ${settings.brand} Gallery`,
+  title: `Page Not Found — ${formatBrandDisplayName(settings.brand)}`,
   description: settings.description,
   canonicalPath: '/404',
   noindex: true

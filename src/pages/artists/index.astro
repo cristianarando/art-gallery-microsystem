@@ -1,26 +1,24 @@
 ---
 import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { formatBrandDisplayName } from '../../lib/brand';
 import { buildDirectoryJsonLd, getSiteOrigin, truncateMeta } from '../../lib/seo';
 import { getExhibitionSettings, listPublicArtists } from '../../lib/store';
 
 const settings = getExhibitionSettings();
+const brandDisplay = formatBrandDisplayName(settings.brand);
 const artists = listPublicArtists();
 const origin = getSiteOrigin(Astro.site);
 
 const seo = {
-  title: `Represented Artists & Studios — ${settings.brand} Gallery`,
-  description: `Discover contemporary painters and fine-art printmakers represented by ${settings.brand} Gallery. View artist biographies, studio provenance, and available works.`,
+  title: `Represented Artists & Studios — ${brandDisplay}`,
+  description: `Discover contemporary painters and fine-art printmakers represented by ${brandDisplay}. View artist biographies, studio provenance, and available works.`,
   canonicalPath: '/artists',
-  ogImage: '/og-default.png',
-  ogImageWidth: 1200,
-  ogImageHeight: 630,
-  ogImageType: 'image/png',
-  ogImageAlt: `${settings.brand} Gallery Represented Artists`,
-  keywords: `${settings.brand} Gallery, represented artists, contemporary painters, fine art studios`,
+  ogImageAlt: `${brandDisplay} Represented Artists`,
+  keywords: `${brandDisplay}, represented artists, contemporary painters, fine art studios`,
   jsonLd: buildDirectoryJsonLd(
     origin,
     settings,
-    `${settings.brand} Gallery Represented Artists`,
+    `${brandDisplay} Represented Artists`,
     '/artists',
     'Artists',
     artists.map((a) => ({ name: a.name, path: `/artist/${a.slug}` }))
@@ -40,7 +38,7 @@ const seo = {
     <h1 class="seo-h1">Represented Artists</h1>
     <p class="seo-lead" style="margin-top:12px">
       Explore portfolios, curatorial biographies, and available original canvases or archival museum
-      editions across all artists showcased at {settings.brand} Gallery.
+      editions across all artists showcased at {brandDisplay}.
     </p>
   </header>
 

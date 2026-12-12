@@ -20,6 +20,7 @@ import {
   type RoomTheme,
   type WalkPath
 } from './room/types';
+import { renderBrandMarkInto, syncDocumentFavicon } from './brand-dom';
 import {
   FRAME_OPTIONS,
   SIZE_OPTIONS,
@@ -100,6 +101,7 @@ const promoBarCloseBtn = document.getElementById('promo-bar-close') as HTMLButto
 
 const navbar = document.getElementById('navbar') as HTMLElement;
 const brandLogoEl = document.getElementById('brand-logo') as HTMLElement;
+const brandMarkSlotEl = document.getElementById('brand-mark-slot') as HTMLElement | null;
 const brandLogoTextEl = document.getElementById('brand-logo-text') as HTMLElement | null;
 const mobileMenuBtn = document.getElementById('mobile-menu-btn') as HTMLButtonElement;
 const mobileMenuEl = document.getElementById('mobile-menu') as HTMLElement;
@@ -1068,7 +1070,9 @@ function updateExhibitionHud(): void {
   const title = activeExhibition.title || exhibition.title;
   const kicker = activeExhibition.season || activeExhibition.kicker || exhibition.kicker;
 
+  renderBrandMarkInto(brandMarkSlotEl, exhibition.brand, exhibition.logoUrl);
   (brandLogoTextEl || brandLogoEl).textContent = exhibition.brand;
+  syncDocumentFavicon(exhibition.brand, exhibition.faviconUrl);
   captionKickerEl.textContent = kicker;
   captionTitleEl.textContent = title;
   captionCtaEl.textContent = 'Explore Catalog →';

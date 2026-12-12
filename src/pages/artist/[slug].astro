@@ -1,11 +1,13 @@
 ---
 import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { formatBrandDisplayName } from '../../lib/brand';
 import { calculateArtworkPrice, formatMoney } from '../../lib/pricing';
 import { buildArtistJsonLd, getSiteOrigin } from '../../lib/seo';
 import { getExhibitionSettings, getPublicArtistBySlug } from '../../lib/store';
 
 const slug = Astro.params.slug || '';
 const settings = getExhibitionSettings();
+const brandDisplay = formatBrandDisplayName(settings.brand);
 const origin = getSiteOrigin(Astro.site);
 const artist = getPublicArtistBySlug(slug);
 
@@ -15,17 +17,17 @@ if (!artist) {
 
 const seo = artist
   ? {
-      title: `${artist.name} — Original Artworks & Archival Prints | ${settings.brand} Gallery`,
+      title: `${artist.name} — Original Artworks & Archival Prints | ${brandDisplay}`,
       description: artist.bio,
       canonicalPath: `/artist/${artist.slug}`,
       ogType: 'profile' as const,
       ogImage: artist.coverImage,
-      ogImageAlt: `Artwork by ${artist.name} at ${settings.brand} Gallery`,
+      ogImageAlt: `Artwork by ${artist.name} at ${brandDisplay}`,
       preloadImage: artist.coverImage,
       jsonLd: buildArtistJsonLd(origin, settings, artist)
     }
   : {
-      title: `Artist Not Found — ${settings.brand} Gallery`,
+      title: `Artist Not Found — ${brandDisplay}`,
       description: settings.description,
       canonicalPath: `/artist/${slug}`,
       noindex: true

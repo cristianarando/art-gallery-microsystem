@@ -1,0 +1,33 @@
+---
+import { getBrandInitial, guessImageMime, isValidBrandAssetUrl } from '../lib/brand';
+
+interface Props {
+  brand: string;
+  faviconUrl?: string;
+}
+
+const { brand, faviconUrl = '' } = Astro.props;
+const cleanFavicon = isValidBrandAssetUrl(faviconUrl) ? faviconUrl.trim() : '';
+const customMime = cleanFavicon ? guessImageMime(cleanFavicon) : undefined;
+const initial = getBrandInitial(brand);
+---
+
+{cleanFavicon ? (
+  <Fragment>
+    <link rel="icon" href={cleanFavicon} type={customMime} />
+    <link rel="apple-touch-icon" href={cleanFavicon} />
+  </Fragment>
+) : initial === 'A' ? (
+  <Fragment>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  </Fragment>
+) : (
+  <link
+    rel="icon"
+    href={`/favicon.svg?b=${encodeURIComponent(initial)}`}
+    type="image/svg+xml"
+  />
+)}

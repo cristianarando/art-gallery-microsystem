@@ -1,0 +1,87 @@
+---
+import { getBrandInitial, isValidBrandAssetUrl } from '../lib/brand';
+
+interface Props {
+  brand: string;
+  logoUrl?: string;
+}
+
+const { brand, logoUrl = '' } = Astro.props;
+const cleanLogo = isValidBrandAssetUrl(logoUrl) ? logoUrl.trim() : '';
+const initial = getBrandInitial(brand);
+---
+
+{cleanLogo ? (
+  <img
+    class="brand-logo-img"
+    src={cleanLogo}
+    alt=""
+    aria-hidden="true"
+    decoding="async"
+  />
+) : (
+  <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+    <rect class="brand-mark__bg" x="0" y="0" width="64" height="64" rx="14" fill="#171615" />
+    <rect
+      x="4.5"
+      y="4.5"
+      width="55"
+      height="55"
+      rx="10"
+      fill="none"
+      stroke="#9A7B4F"
+      stroke-opacity="0.72"
+      stroke-width="1.5"
+    />
+    {initial === 'A' ? (
+      <Fragment>
+        <path
+          class="brand-mark__glyph"
+          d="M17.5 48.5L32 14.5L46.5 48.5"
+          fill="none"
+          stroke="#F9F8F5"
+          stroke-width="4.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M22.5 37.5H41.5"
+          fill="none"
+          stroke="#9A7B4F"
+          stroke-width="3.2"
+          stroke-linecap="round"
+        />
+        <path
+          class="brand-mark__glyph"
+          d="M14 48.5H21.5M42.5 48.5H50"
+          fill="none"
+          stroke="#F9F8F5"
+          stroke-width="2.6"
+          stroke-linecap="round"
+        />
+      </Fragment>
+    ) : (
+      <Fragment>
+        <text
+          class="brand-mark__text"
+          x="32"
+          y="42"
+          text-anchor="middle"
+          fill="#F9F8F5"
+          font-family="Cormorant Garamond, Georgia, Times New Roman, serif"
+          font-weight="600"
+          font-size="36"
+        >
+          {initial}
+        </text>
+        <path
+          d="M20 49.5H44"
+          fill="none"
+          stroke="#9A7B4F"
+          stroke-width="2.4"
+          stroke-linecap="round"
+        />
+      </Fragment>
+    )}
+  </svg>
+)}

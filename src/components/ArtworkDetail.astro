@@ -1,4 +1,5 @@
 ---
+import { formatBrandDisplayName } from '../lib/brand';
 import {
   FRAME_OPTIONS,
   PAPER_OPTIONS,
@@ -6,6 +7,13 @@ import {
   SIZE_OPTIONS,
   formatDelta
 } from '../lib/pricing';
+
+interface Props {
+  brand?: string;
+}
+
+const { brand = 'Gallery' } = Astro.props;
+const brandDisplay = formatBrandDisplayName(brand);
 ---
 
 <section id="page" aria-hidden="true" aria-label="Artwork product page">
@@ -274,7 +282,7 @@ import {
             </button>
             <div class="acc-panel">
               <div class="acc-body" id="acc-provenance-body">
-                Authenticated studio edition accompanied by a signed Aurelia Gallery provenance
+                Authenticated studio edition accompanied by a signed {brandDisplay} provenance
                 dossier.
               </div>
             </div>

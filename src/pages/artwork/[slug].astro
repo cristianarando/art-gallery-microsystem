@@ -1,11 +1,13 @@
 ---
 import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { formatBrandDisplayName } from '../../lib/brand';
 import { calculateArtworkPrice, formatMoney } from '../../lib/pricing';
 import { buildArtworkJsonLd, getArtworkFaqs, getSiteOrigin } from '../../lib/seo';
 import { getExhibitionSettings, getPublicArtworkDetailBySlug } from '../../lib/store';
 
 const slug = Astro.params.slug || '';
 const settings = getExhibitionSettings();
+const brandDisplay = formatBrandDisplayName(settings.brand);
 const origin = getSiteOrigin(Astro.site);
 const detail = getPublicArtworkDetailBySlug(slug);
 
@@ -21,20 +23,20 @@ const faqs = artwork ? getArtworkFaqs(settings, artwork) : [];
 
 const seo = artwork && detail && priced
   ? {
-      title: `${artwork.title} by ${artwork.artist} (${artwork.year}) — ${settings.brand} Gallery`,
+      title: `${artwork.title} by ${artwork.artist} (${artwork.year}) — ${brandDisplay}`,
       description: `${artwork.artworkType === 'original' ? 'Original 1/1 artwork' : 'Museum archival print'}: ${artwork.medium}. ${artwork.description}`,
       canonicalPath: `/artwork/${artwork.slug}`,
       ogType: 'product' as const,
       ogImage: artwork.imageUrl,
       ogImageAlt: `${artwork.title} by ${artwork.artist}, ${artwork.year} (${artwork.medium})`,
-      keywords: `${artwork.title}, ${artwork.artist}, ${artwork.medium}, ${settings.brand} Gallery, ${artwork.artworkType === 'original' ? 'original canvas' : 'museum archival print'}`,
+      keywords: `${artwork.title}, ${artwork.artist}, ${artwork.medium}, ${brandDisplay}, ${artwork.artworkType === 'original' ? 'original canvas' : 'museum archival print'}`,
       preloadImage: artwork.imageUrl,
       priceUsd: priced.unitPriceUsd,
       availability: isSoldOut ? ('oos' as const) : ('instock' as const),
       jsonLd: buildArtworkJsonLd(origin, settings, artwork, exhibition, detail.artistSlug)
     }
   : {
-      title: `Artwork Not Found — ${settings.brand} Gallery`,
+      title: `Artwork Not Found — ${brandDisplay}`,
       description: settings.description,
       canonicalPath: `/artwork/${slug}`,
       noindex: true
@@ -159,7 +161,7 @@ const viewInRoomHref =
               </tr>
               <tr>
                 <th>Provenance</th>
-                <td>{artwork.provenance || `${settings.brand} Gallery Studio Archive`}</td>
+                <td>{artwork.provenance || `${brandDisplay} Studio Archive`}</td>
               </tr>
               {exhibition && (
                 <tr>

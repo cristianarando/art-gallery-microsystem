@@ -1,11 +1,13 @@
 ---
 import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { formatBrandDisplayName } from '../../lib/brand';
 import { calculateArtworkPrice, formatMoney } from '../../lib/pricing';
 import { buildExhibitionJsonLd, getSiteOrigin, slugifyText } from '../../lib/seo';
 import { getExhibitionSettings, getPublicExhibitionDetailBySlug } from '../../lib/store';
 
 const slug = Astro.params.slug || '';
 const settings = getExhibitionSettings();
+const brandDisplay = formatBrandDisplayName(settings.brand);
 const origin = getSiteOrigin(Astro.site);
 const detail = getPublicExhibitionDetailBySlug(slug);
 
@@ -19,17 +21,17 @@ const otherExhibitions = detail?.otherExhibitions ?? [];
 
 const seo = exhibition
   ? {
-      title: `${exhibition.title}${exhibition.season ? ` · ${exhibition.season}` : ''} — ${settings.brand} Gallery`,
+      title: `${exhibition.title}${exhibition.season ? ` · ${exhibition.season}` : ''} — ${brandDisplay}`,
       description: exhibition.description || settings.description,
       canonicalPath: `/exhibition/${exhibition.slug}`,
       ogType: 'article' as const,
       ogImage: exhibition.coverImage || works[0]?.imageUrl,
-      ogImageAlt: `${exhibition.title} architectural exhibition at ${settings.brand} Gallery`,
+      ogImageAlt: `${exhibition.title} architectural exhibition at ${brandDisplay}`,
       preloadImage: exhibition.coverImage || works[0]?.imageUrl,
       jsonLd: buildExhibitionJsonLd(origin, settings, exhibition, works)
     }
   : {
-      title: `Exhibition Not Found — ${settings.brand} Gallery`,
+      title: `Exhibition Not Found — ${brandDisplay}`,
       description: settings.description,
       canonicalPath: `/exhibition/${slug}`,
       noindex: true

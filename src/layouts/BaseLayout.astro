@@ -1,4 +1,6 @@
 ---
+import BrandFavicons from '../components/BrandFavicons.astro';
+import { formatBrandDisplayName, resolveBrandOgImage } from '../lib/brand';
 import { calculateArtworkPrice } from '../lib/pricing';
 import {
   buildArtworkJsonLd,
@@ -31,31 +33,35 @@ const {
 } = Astro.props;
 
 const origin = getSiteOrigin(Astro.site);
-const defaultOgImg = '/og-default.png';
+const brandDisplay = formatBrandDisplayName(exhibition.brand);
+const defaultOg = resolveBrandOgImage(
+  exhibition,
+  activeExhibition.coverImage || artworks[0]?.imageUrl
+);
 
 let canonicalUrl = `${origin}/`;
 let pageTitle = exhibition.pageTitle;
 let metaDescription = truncateMeta(
-  `${exhibition.brand} Gallery — ${activeExhibition.title}${activeExhibition.season ? ` (${activeExhibition.season})` : ''}. Explore the interactive 3D Chelsea White-Cube viewing room, original 1/1 canvases, and museum archival editions.`,
+  `${brandDisplay} — ${activeExhibition.title}${activeExhibition.season ? ` (${activeExhibition.season})` : ''}. Explore the interactive 3D Chelsea White-Cube viewing room, original 1/1 canvases, and museum archival editions.`,
   158
 );
-let metaKeywords = `${exhibition.brand} Gallery, ${activeExhibition.title}, online art gallery, 3D viewing room, original paintings, archival fine art prints, contemporary art collector`;
+let metaKeywords = `${brandDisplay}, ${activeExhibition.title}, online art gallery, 3D viewing room, original paintings, archival fine art prints, contemporary art collector`;
 let ogType: 'website' | 'product' | 'article' = 'website';
-let ogImage = toAbsoluteUrl(defaultOgImg, origin);
-let ogImageAlt = `${exhibition.brand} Gallery — Interactive 3D Chelsea White-Cube Viewing Room`;
-let ogImageWidth: number | undefined = 1200;
-let ogImageHeight: number | undefined = 630;
-let ogImageType: string | undefined = 'image/png';
+let ogImage = toAbsoluteUrl(defaultOg.url, origin);
+let ogImageAlt = `${brandDisplay} — Interactive 3D Chelsea White-Cube Viewing Room`;
+let ogImageWidth: number | undefined = defaultOg.width;
+let ogImageHeight: number | undefined = defaultOg.height;
+let ogImageType: string | undefined = defaultOg.type;
 let structuredData: Record<string, unknown>;
 
 if (focusedArtwork) {
   canonicalUrl = `${origin}/artwork/${focusedArtwork.slug}`;
-  pageTitle = `${focusedArtwork.title} by ${focusedArtwork.artist} (${focusedArtwork.year}) — ${exhibition.brand} Gallery`;
+  pageTitle = `${focusedArtwork.title} by ${focusedArtwork.artist} (${focusedArtwork.year}) — ${brandDisplay}`;
   metaDescription = truncateMeta(
     `${focusedArtwork.artworkType === 'original' ? 'Original 1/1' : 'Archival print'} · ${focusedArtwork.medium}. ${focusedArtwork.description}`,
     158
   );
-  metaKeywords = `${focusedArtwork.title}, ${focusedArtwork.artist}, ${focusedArtwork.medium}, ${exhibition.brand} Gallery, original art, museum print`;
+  metaKeywords = `${focusedArtwork.title}, ${focusedArtwork.artist}, ${focusedArtwork.medium}, ${brandDisplay}, original art, museum print`;
   ogType = 'product';
   ogImage = toAbsoluteUrl(focusedArtwork.imageUrl, origin);
   ogImageAlt = `${focusedArtwork.title} by ${focusedArtwork.artist}`;
@@ -73,11 +79,11 @@ if (focusedArtwork) {
 } else if (hasExhibitionParam && !activeExhibition.isPrimary) {
   const exWorks = artworks.filter((a) => a.exhibitionId === activeExhibition.id);
   canonicalUrl = `${origin}/exhibition/${activeExhibition.slug}`;
-  pageTitle = `${activeExhibition.title}${activeExhibition.season ? ` · ${activeExhibition.season}` : ''} — ${exhibition.brand} Gallery`;
+  pageTitle = `${activeExhibition.title}${activeExhibition.season ? ` · ${activeExhibition.season}` : ''} — ${brandDisplay}`;
   metaDescription = truncateMeta(activeExhibition.description || exhibition.description, 158);
-  metaKeywords = `${activeExhibition.title}, ${activeExhibition.season || ''}, ${exhibition.brand} Gallery, curated art exhibition, 3D salon`;
+  metaKeywords = `${activeExhibition.title}, ${activeExhibition.season || ''}, ${brandDisplay}, curated art exhibition, 3D salon`;
   ogType = 'article';
-  ogImage = toAbsoluteUrl(activeExhibition.coverImage || exWorks[0]?.imageUrl || defaultOgImg, origin);
+  ogImage = toAbsoluteUrl(activeExhibition.coverImage || exWorks[0]?.imageUrl || defaultOg.url, origin);
   ogImageAlt = `${activeExhibition.title} seasonal exhibition`;
   ogImageWidth = undefined;
   ogImageHeight = undefined;
@@ -108,7 +114,7 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
     <title>{pageTitle}</title>
     <meta name="description" content={metaDescription} />
     <meta name="keywords" content={metaKeywords} />
-    <meta name="author" content={`${exhibition.brand} Gallery`} />
+    <meta name="author" content={brandDisplay} />
     <meta name="apple-mobile-web-app-title" content={exhibition.brand} />
     <meta
       name="robots"
@@ -120,14 +126,11 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <BrandFavicons brand={exhibition.brand} faviconUrl={exhibition.faviconUrl} />
 
     <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:site_name" content={`${exhibition.brand} Gallery`} />
+    <meta property="og:site_name" content={brandDisplay} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={canonicalUrl} />

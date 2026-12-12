@@ -1,10 +1,10 @@
 import type * as THREE from 'three';
 
-export const HALL_WIDTH = 9.0;
-export const HALL_HEIGHT = 4.5;
-export const SIDE_STEP = 3.8;
-export const EYE_Y = 1.72;
-export const TRACK_INSET = 1.55;
+export const HALL_WIDTH = 7.2;
+export const HALL_HEIGHT = 4.1;
+export const SIDE_STEP = 2.75;
+export const EYE_Y = 1.68;
+export const TRACK_INSET = 1.25;
 
 export type RoomTheme = 'daylight' | 'nocturne';
 export type WallSide = 'left' | 'right' | 'end';
@@ -34,6 +34,19 @@ export interface WalkWaypoint {
   z: number;
   yaw: number;
   pitch: number;
+}
+
+export interface GlanceNode {
+  slotIndex: number;
+  wall: WallSide;
+  peakZ: number;
+  anchorZ: number;
+}
+
+export interface WalkPath {
+  startZ: number;
+  endZ: number;
+  glances: GlanceNode[];
 }
 
 export interface ArtworkSlot {

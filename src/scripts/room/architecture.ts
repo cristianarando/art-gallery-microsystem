@@ -16,11 +16,11 @@ import {
 export function computeHallMetrics(artworkCount: number): HallMetrics {
   const sideCount = artworkCount <= 1 ? 0 : artworkCount - 1;
   const lastSideZ = sideCount > 0 ? -(sideCount - 1) * SIDE_STEP : 0;
-  const focalWallZ = lastSideZ - 5.2;
-  const entryZ = sideCount > 0 ? 4.8 : 2.0;
-  const backWallZ = entryZ + 3.6;
-  const alcoveBackZ = focalWallZ - 6.8;
-  const focalWallWidth = 4.8;
+  const focalWallZ = lastSideZ - 4.3;
+  const entryZ = sideCount > 0 ? 3.6 : 1.5;
+  const backWallZ = entryZ + 3.0;
+  const alcoveBackZ = focalWallZ - 5.2;
+  const focalWallWidth = 3.8;
   const totalLength = backWallZ - alcoveBackZ;
 
   return {
@@ -46,8 +46,6 @@ export class GalleryArchitecture {
   private readonly floorMat: THREE.MeshStandardMaterial;
   private readonly shadowGapMat: THREE.MeshBasicMaterial;
   private readonly trackRailMat: THREE.MeshStandardMaterial;
-  private readonly plinthMat: THREE.MeshStandardMaterial;
-  private readonly vesselMat: THREE.MeshStandardMaterial;
   private readonly alcoveLightBarMat: THREE.MeshBasicMaterial;
 
   private sideWallRepeat = 6;
@@ -95,16 +93,6 @@ export class GalleryArchitecture {
       roughness: 0.45,
       metalness: 0.35
     });
-    this.plinthMat = new THREE.MeshStandardMaterial({
-      color: p.plinth,
-      roughness: 0.78,
-      metalness: 0.02
-    });
-    this.vesselMat = new THREE.MeshStandardMaterial({
-      color: p.vessel,
-      roughness: 0.25,
-      metalness: 0.12
-    });
     this.alcoveLightBarMat = new THREE.MeshBasicMaterial({
       color: initialTheme === 'nocturne' ? '#4C4334' : '#FFFFFF'
     });
@@ -146,18 +134,12 @@ export class GalleryArchitecture {
     ceiling.position.set(0, HALL_HEIGHT, midZ);
     this.group.add(ceiling);
 
-    // Subtle recessed architectural light cove slot near the focal wall
-    const alcoveLightGeo = new THREE.PlaneGeometry(3.8, 0.16);
+    // Subtle recessed architectural light cove slot behind the focal wall
+    const alcoveLightGeo = new THREE.PlaneGeometry(3.2, 0.14);
     const alcoveLightBar = new THREE.Mesh(alcoveLightGeo, this.alcoveLightBarMat);
     alcoveLightBar.rotation.x = Math.PI / 2;
-    alcoveLightBar.position.set(0, HALL_HEIGHT - 0.008, focalWallZ - 2.3);
+    alcoveLightBar.position.set(0, HALL_HEIGHT - 0.008, focalWallZ - 2.2);
     this.group.add(alcoveLightBar);
-
-    const midHallLightGeo = new THREE.PlaneGeometry(0.11, totalLength * 0.56);
-    const leftLightCove = new THREE.Mesh(midHallLightGeo, this.alcoveLightBarMat);
-    leftLightCove.rotation.x = Math.PI / 2;
-    leftLightCove.position.set(-halfW + 0.14, HALL_HEIGHT - 0.008, (backWallZ + focalWallZ) / 2);
-    this.group.add(leftLightCove);
 
     // 3. Left & Right Long White-Cube Walls
     const sideWallGeo = new THREE.PlaneGeometry(totalLength, HALL_HEIGHT);
@@ -223,42 +205,9 @@ export class GalleryArchitecture {
     alcoveFloorGap.position.set(0, 0.016, alcoveBackZ + 0.005);
     this.group.add(alcoveFloorGap);
 
-    // 7. Rear Alcove Depth Props visible through left & right passageways
-    const columnGeo = new THREE.CylinderGeometry(0.35, 0.35, HALL_HEIGHT, 32);
-    const columnMesh = new THREE.Mesh(columnGeo, this.wallFrontMat);
-    columnMesh.position.set(2.95, HALL_HEIGHT / 2, focalWallZ - 3.1);
-    this.group.add(columnMesh);
-
-    const colFloorGapGeo = new THREE.CylinderGeometry(0.355, 0.355, 0.03, 32);
-    const colFloorGap = new THREE.Mesh(colFloorGapGeo, this.shadowGapMat);
-    colFloorGap.position.set(2.95, 0.015, focalWallZ - 3.1);
-    this.group.add(colFloorGap);
-
-    const plinthH = 1.06;
-    const plinthGeo = new THREE.BoxGeometry(0.66, plinthH, 0.66);
-    const plinthMesh = new THREE.Mesh(plinthGeo, this.plinthMat);
-    plinthMesh.position.set(-3.1, plinthH / 2, focalWallZ - 2.35);
-    this.group.add(plinthMesh);
-
-    const plinthShadowGeo = new THREE.BoxGeometry(0.67, 0.024, 0.67);
-    const plinthShadow = new THREE.Mesh(plinthShadowGeo, this.shadowGapMat);
-    plinthShadow.position.set(-3.1, 0.012, focalWallZ - 2.35);
-    this.group.add(plinthShadow);
-
-    // Sculptural ceramic/bronze vessel perched on rear plinth
-    const vesselBodyGeo = new THREE.CylinderGeometry(0.11, 0.085, 0.32, 24);
-    const vesselNeckGeo = new THREE.CylinderGeometry(0.055, 0.08, 0.12, 24);
-    const vesselBody = new THREE.Mesh(vesselBodyGeo, this.vesselMat);
-    vesselBody.position.set(-3.1, plinthH + 0.16, focalWallZ - 2.35);
-    this.group.add(vesselBody);
-
-    const vesselNeck = new THREE.Mesh(vesselNeckGeo, this.vesselMat);
-    vesselNeck.position.set(-3.1, plinthH + 0.38, focalWallZ - 2.35);
-    this.group.add(vesselNeck);
-
-    // 8. Continuous Overhead Ceiling Track Rails
-    const railStartZ = backWallZ - 1.4;
-    const railEndZ = focalWallZ + 1.4;
+    // 7. Continuous Overhead Ceiling Track Rails
+    const railStartZ = backWallZ - 1.2;
+    const railEndZ = focalWallZ + 1.2;
     const railLen = railStartZ - railEndZ;
     const railMidZ = (railStartZ + railEndZ) / 2;
     const railX = halfW - TRACK_INSET;
@@ -276,7 +225,7 @@ export class GalleryArchitecture {
     // Cross track bar connecting left & right rails in front of Focal Wall
     const crossRailGeo = new THREE.BoxGeometry(railX * 2 + 0.045, 0.04, 0.045);
     const crossRail = new THREE.Mesh(crossRailGeo, this.trackRailMat);
-    crossRail.position.set(0, railY, focalWallZ + 1.65);
+    crossRail.position.set(0, railY, focalWallZ + 1.35);
     this.group.add(crossRail);
   }
 
@@ -315,8 +264,6 @@ export class GalleryArchitecture {
     this.ceilingMat.color.set(p.ceiling);
     this.shadowGapMat.color.set(p.shadowGap);
     this.trackRailMat.color.set(p.trackRail);
-    this.plinthMat.color.set(p.plinth);
-    this.vesselMat.color.set(p.vessel);
     this.alcoveLightBarMat.color.set(theme === 'nocturne' ? '#4C4334' : '#FFFFFF');
   }
 }

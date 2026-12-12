@@ -19,8 +19,6 @@ export interface ThemePalette {
   fixtureLens: string;
   frameStd: string;
   frameFeat: string;
-  plinth: string;
-  vessel: string;
   skylightFill: string;
 }
 
@@ -42,8 +40,6 @@ export const ROOM_PALETTE: Record<RoomTheme, ThemePalette> = {
     fixtureLens: '#FFF7E4',
     frameStd: '#A38152',
     frameFeat: '#1C1B1A',
-    plinth: '#F4F4F1',
-    vessel: '#1A3461',
     skylightFill: '#FAFAF7'
   },
   nocturne: {
@@ -63,8 +59,6 @@ export const ROOM_PALETTE: Record<RoomTheme, ThemePalette> = {
     fixtureLens: '#FFE6B8',
     frameStd: '#403B34',
     frameFeat: '#C5A059',
-    plinth: '#232321',
-    vessel: '#8E6D3B',
     skylightFill: '#242320'
   }
 };

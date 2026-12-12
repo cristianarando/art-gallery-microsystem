@@ -47,24 +47,24 @@ export function parseArtworkDimensionsM(
         h *= 1.28;
       }
       return {
-        widthM: clamp(w, 0.88, isEndWall ? 2.75 : 2.35),
-        heightM: clamp(h, 0.98, 2.25)
+        widthM: clamp(w, 0.82, isEndWall ? 2.45 : 2.05),
+        heightM: clamp(h, 0.9, 2.02)
       };
     }
   }
 
   let baseHeightM: number;
   if (isEndWall) {
-    baseHeightM = 2.02;
+    baseHeightM = 1.88;
   } else if (work.featured || work.artworkType === 'original') {
-    baseHeightM = 1.84;
+    baseHeightM = 1.72;
   } else {
-    const curatedHeights = [1.3, 1.64, 1.18, 1.72, 1.44];
+    const curatedHeights = [1.22, 1.54, 1.12, 1.62, 1.36];
     baseHeightM = curatedHeights[index % curatedHeights.length];
   }
 
   return {
-    widthM: clamp(baseHeightM * 0.76, 0.88, isEndWall ? 2.75 : 2.25),
+    widthM: clamp(baseHeightM * 0.76, 0.8, isEndWall ? 2.45 : 2.05),
     heightM: baseHeightM
   };
 }
@@ -77,8 +77,8 @@ export function fitDimensionsToAspect(
   const safeAspect = clamp(aspect, 0.55, 1.85);
   let h = baseHeightM;
   let w = h * safeAspect;
-  const maxW = isEndWall ? 2.85 : 2.3;
-  const maxH = 2.25;
+  const maxW = isEndWall ? 2.45 : 2.05;
+  const maxH = 2.02;
 
   if (w > maxW) {
     const k = maxW / w;
@@ -91,8 +91,8 @@ export function fitDimensionsToAspect(
     w *= k;
   }
   return {
-    widthM: clamp(w, 0.82, maxW),
-    heightM: clamp(h, 0.92, maxH)
+    widthM: clamp(w, 0.78, maxW),
+    heightM: clamp(h, 0.88, maxH)
   };
 }
 
@@ -104,20 +104,20 @@ function getSpotRailPositions(
 ): THREE.Vector3[] {
   const railY = HALL_HEIGHT - 0.045;
   const halfW = HALL_WIDTH / 2;
-  const useTwo = widthM >= 1.38 || wall === 'end';
+  const useTwo = widthM >= 1.28 || wall === 'end';
 
   if (wall === 'end') {
-    const crossZ = metrics.focalWallZ + 1.65;
+    const crossZ = metrics.focalWallZ + 1.35;
     return useTwo
-      ? [new THREE.Vector3(-0.56, railY, crossZ), new THREE.Vector3(0.56, railY, crossZ)]
+      ? [new THREE.Vector3(-0.48, railY, crossZ), new THREE.Vector3(0.48, railY, crossZ)]
       : [new THREE.Vector3(0, railY, crossZ)];
   }
 
   const railX = wall === 'left' ? -halfW + TRACK_INSET : halfW - TRACK_INSET;
   return useTwo
     ? [
-        new THREE.Vector3(railX, railY, anchorZ - 0.46),
-        new THREE.Vector3(railX, railY, anchorZ + 0.46)
+        new THREE.Vector3(railX, railY, anchorZ - 0.38),
+        new THREE.Vector3(railX, railY, anchorZ + 0.38)
       ]
     : [new THREE.Vector3(railX, railY, anchorZ)];
 }
@@ -200,7 +200,7 @@ export class SpotlightRig {
     scene.add(this.alcoveLight);
 
     for (let i = 0; i < 4; i++) {
-      const spot = new THREE.SpotLight(0xfff8ea, 12.0, 14, Math.PI / 4.8, 0.72, 1.3);
+      const spot = new THREE.SpotLight(0xfff8ea, 10.5, 12, Math.PI / 4.8, 0.72, 1.3);
       scene.add(spot);
       scene.add(spot.target);
       this.spotPool.push(spot);
@@ -211,13 +211,13 @@ export class SpotlightRig {
   }
 
   syncLayout(metrics: HallMetrics): void {
-    const startZ = metrics.backWallZ - 2.2;
-    const endZ = metrics.focalWallZ + 1.8;
+    const startZ = metrics.backWallZ - 1.8;
+    const endZ = metrics.focalWallZ + 1.4;
     this.hallFillLights.forEach((pl, idx) => {
       const frac = (idx + 0.5) / this.hallFillLights.length;
-      pl.position.set(0, HALL_HEIGHT - 0.38, startZ + (endZ - startZ) * frac);
+      pl.position.set(0, HALL_HEIGHT - 0.36, startZ + (endZ - startZ) * frac);
     });
-    this.alcoveLight.position.set(0, HALL_HEIGHT - 0.48, metrics.focalWallZ - 3.2);
+    this.alcoveLight.position.set(0, HALL_HEIGHT - 0.45, metrics.focalWallZ - 2.5);
   }
 
   applyTheme(theme: RoomTheme, metrics: HallMetrics): void {
@@ -234,15 +234,15 @@ export class SpotlightRig {
 
       for (const pl of this.hallFillLights) {
         pl.color.setHex(0xffe6bd);
-        pl.intensity = 2.1;
-        pl.distance = 14;
+        pl.intensity = 2.0;
+        pl.distance = 13;
       }
       this.alcoveLight.color.setHex(0xffe2b2);
-      this.alcoveLight.intensity = 12.0;
+      this.alcoveLight.intensity = 9.0;
 
       for (const spot of this.spotPool) {
         spot.color.setHex(0xffe5b8);
-        spot.intensity = 32.0;
+        spot.intensity = 28.0;
         spot.angle = Math.PI / 5.2;
         spot.penumbra = 0.76;
       }
@@ -256,15 +256,15 @@ export class SpotlightRig {
 
       for (const pl of this.hallFillLights) {
         pl.color.setHex(0xffffff);
-        pl.intensity = 8.5;
-        pl.distance = 22;
+        pl.intensity = 7.8;
+        pl.distance = 20;
       }
       this.alcoveLight.color.setHex(0xfffcf4);
-      this.alcoveLight.intensity = 15.0;
+      this.alcoveLight.intensity = 12.5;
 
       for (const spot of this.spotPool) {
         spot.color.setHex(0xfffcf2);
-        spot.intensity = 11.5;
+        spot.intensity = 10.5;
         spot.angle = Math.PI / 4.6;
         spot.penumbra = 0.72;
       }
@@ -278,12 +278,12 @@ export class SpotlightRig {
     }
 
     const ranked = [...slots].sort((a, b) => {
-      const da = Math.abs(a.anchorZ - cameraZ) - (a.isEndWall && Math.abs(a.anchorZ - cameraZ) < 13 ? 1.5 : 0);
-      const db = Math.abs(b.anchorZ - cameraZ) - (b.isEndWall && Math.abs(b.anchorZ - cameraZ) < 13 ? 1.5 : 0);
+      const da = Math.abs(a.anchorZ - cameraZ) - (a.isEndWall && Math.abs(a.anchorZ - cameraZ) < 11 ? 1.5 : 0);
+      const db = Math.abs(b.anchorZ - cameraZ) - (b.isEndWall && Math.abs(b.anchorZ - cameraZ) < 11 ? 1.5 : 0);
       return da - db;
     });
 
-    const baseIntensity = this.theme === 'nocturne' ? 32.0 : 11.5;
+    const baseIntensity = this.theme === 'nocturne' ? 28.0 : 10.5;
     for (let i = 0; i < this.spotPool.length; i++) {
       const spot = this.spotPool[i];
       const slot = ranked[i];
@@ -524,7 +524,7 @@ export class ArtworkHangingManager {
       const wall: WallSide = isEndWall ? 'end' : index % 2 === 0 ? 'left' : 'right';
       const anchorZ = isEndWall ? metrics.focalWallZ + 0.01 : -index * SIDE_STEP;
       const anchorX = isEndWall ? 0 : wall === 'left' ? -halfW + 0.01 : halfW - 0.01;
-      const anchorY = isEndWall ? EYE_Y + 0.14 : EYE_Y;
+      const anchorY = isEndWall ? EYE_Y + 0.1 : EYE_Y;
 
       const dims = parseArtworkDimensionsM(work, index, isEndWall);
       const group = new THREE.Group();

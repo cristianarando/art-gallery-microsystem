@@ -1,0 +1,139 @@
+---
+import type { Exhibition, ExhibitionSettings } from '../types/gallery';
+
+interface Props {
+  exhibition: ExhibitionSettings;
+  activeExhibition: Exhibition;
+  exhibitions: Exhibition[];
+}
+
+const { exhibition, activeExhibition, exhibitions } = Astro.props;
+const displayTitle = activeExhibition.title || exhibition.title;
+const displayKicker = activeExhibition.season || activeExhibition.kicker || exhibition.kicker;
+const hasMultipleExhibitions = exhibitions.length > 1;
+---
+
+<main id="gallery" aria-label="3D Curved Art Gallery Viewing Room">
+  <canvas id="webgl"></canvas>
+  <div id="veil" aria-hidden="true"></div>
+</main>
+
+<div class="gui" id="gui">
+  <div class="arrows" role="group" aria-label="Gallery navigation">
+    <button type="button" class="arrow-btn" id="prev-btn" aria-label="Previous artwork">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 12H5M11 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+    <button type="button" class="arrow-btn" id="next-btn" aria-label="Next artwork">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="hint" id="gallery-hint" aria-live="polite">
+    <span class="mask">
+      <span class="mask__inner intro-rise" id="hint-line-1" style="--delay: 250ms">
+        Scroll, drag or select below
+      </span>
+    </span>
+    <span class="mask">
+      <span class="mask__inner intro-rise" id="hint-line-2" style="--delay: 310ms">
+        Click any painting to inspect
+      </span>
+    </span>
+  </div>
+
+  <!-- Focused painting placard (shown whenever an artwork is in focus) -->
+  <div class="focus-bar" id="focus-bar" aria-hidden="true">
+    <div class="focus-bar__info">
+      <span class="focus-bar__title" id="focus-bar-title"></span>
+      <span class="focus-bar__meta" id="focus-bar-meta"></span>
+    </div>
+    <div class="focus-bar__actions">
+      <button type="button" class="focus-bar__nav" id="focus-prev-btn" aria-label="Previous artwork">
+        ←
+      </button>
+      <button type="button" class="focus-bar__nav" id="focus-next-btn" aria-label="Next artwork">
+        →
+      </button>
+      <button type="button" class="focus-bar__cta" id="focus-open-btn">View Details →</button>
+      <button type="button" class="focus-bar__back" id="focus-back-btn">Step Back</button>
+    </div>
+  </div>
+
+  <div class="caption">
+    <button
+      type="button"
+      class="exhibition-pill intro-fade"
+      id="exhibition-pill"
+      data-modal="exhibitions"
+      style="--delay: 320ms"
+      hidden={!hasMultipleExhibitions}
+    >
+      <span id="exhibition-pill-label">
+        {exhibitions.length} Exhibitions · Switch Season ▾
+      </span>
+    </button>
+
+    <p class="caption__kicker">
+      <span class="mask">
+        <span class="mask__inner intro-rise" id="caption-kicker-wrap" style="--delay: 360ms">
+          <span id="caption-kicker">{displayKicker}</span>
+          <span aria-hidden="true"> · </span>
+          <span id="corridor-counter">01 / 06</span>
+        </span>
+      </span>
+    </p>
+
+    <h1 class="caption__h1">
+      <span class="mask">
+        <span class="mask__inner intro-rise" id="caption-title" style="--delay: 420ms">
+          {displayTitle}
+        </span>
+      </span>
+    </h1>
+
+    <a href="#list" class="caption__link intro-fade" id="enter-collection" style="--delay: 480ms">
+      <span id="caption-cta">Explore Catalog →</span>
+    </a>
+  </div>
+
+  <!-- Bottom-center floating artwork filmstrip dock -->
+  <div class="room-dock intro-fade" id="room-dock" style="--delay: 520ms" role="region" aria-label="Exhibition artworks"></div>
+
+  <!-- Bottom-right radar minimap & spatial mood controls -->
+  <div class="room-controls intro-fade" style="--delay: 560ms">
+    <div class="room-minimap" id="room-minimap" aria-label="Interactive gallery floor plan"></div>
+    <div class="room-controls__pills">
+      <button type="button" class="spatial-pill" id="tour-toggle-btn" aria-pressed="false">
+        <span id="tour-toggle-icon">▶</span>
+        <span id="tour-toggle-label">Guided Tour</span>
+      </button>
+      <button type="button" class="spatial-pill" id="room-theme-btn" aria-pressed="false" title="Switch 3D room lighting">
+        <span id="room-theme-label">◐ Nocturne</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toggle" id="view-toggle" role="tablist" aria-label="Gallery view mode">
+  <button
+    type="button"
+    class="toggle__btn is-active"
+    id="toggle-gallery"
+    role="tab"
+    aria-selected="true"
+  >
+    3D ROOM
+  </button>
+  <button type="button" class="toggle__btn" id="toggle-list" role="tab" aria-selected="false">
+    GRID
+  </button>
+</div>
+
+<div id="pill" aria-hidden="true">VIEW WORK</div>
+<div id="flyer" aria-hidden="true">
+  <img id="flyer-img" src="" alt="" crossorigin="anonymous" />
+</div>

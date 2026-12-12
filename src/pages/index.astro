@@ -1,0 +1,50 @@
+---
+import { getAndRefreshAdminSession } from '../lib/auth';
+import { getPublicCatalog } from '../lib/store';
+import type { AdminSessionInfo } from '../types/gallery';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import GalleryOverlay from '../components/GalleryOverlay.astro';
+import ArtworkDetail from '../components/ArtworkDetail.astro';
+import CatalogList from '../components/CatalogList.astro';
+import BagDrawer from '../components/BagDrawer.astro';
+import UtilityModal from '../components/UtilityModal.astro';
+
+const exhibitionParam = Astro.url.searchParams.get('exhibition');
+const session = getAndRefreshAdminSession(Astro.cookies, Astro.request);
+const adminSession: AdminSessionInfo = {
+  authenticated: Boolean(session),
+  email: session?.email ?? null
+};
+const catalog = {
+  ...getPublicCatalog(exhibitionParam),
+  adminSession
+};
+const safeInitialJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  artworks={catalog.artworks}
+  exhibition={catalog.exhibition}
+  activeExhibition={catalog.activeExhibition}
+>
+  <Navbar exhibition={catalog.exhibition} adminSession={adminSession} />
+  <GalleryOverlay
+    exhibition={catalog.exhibition}
+    activeExhibition={catalog.activeExhibition}
+    exhibitions={catalog.exhibitions}
+  />
+  <ArtworkDetail />
+  <CatalogList
+    artworks={catalog.artworks}
+    exhibitions={catalog.exhibitions}
+    activeExhibition={catalog.activeExhibition}
+  />
+  <BagDrawer />
+  <UtilityModal />
+
+  <script id="aurelia-state" type="application/json" set:html={safeInitialJson} />
+  <script>
+    import '../scripts/gallery-app';
+  </script>
+</BaseLayout>

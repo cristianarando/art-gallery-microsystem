@@ -1,0 +1,177 @@
+---
+import type { AdminSessionInfo, ExhibitionSettings } from '../types/gallery';
+
+interface Props {
+  exhibition: ExhibitionSettings;
+  adminSession: AdminSessionInfo;
+}
+
+const { exhibition, adminSession } = Astro.props;
+const showBanner = Boolean(exhibition.promoBannerEnabled && exhibition.promoBannerText);
+---
+
+{showBanner && (
+  <div class="promo-bar" id="promo-bar" role="region" aria-label="Gallery announcement">
+    <span class="promo-bar__text" id="promo-bar-text">{exhibition.promoBannerText}</span>
+    <button
+      type="button"
+      class="promo-bar__close"
+      id="promo-bar-close"
+      aria-label="Dismiss announcement"
+    >
+      ×
+    </button>
+  </div>
+)}
+
+<header class="nav" id="navbar">
+  <a
+    href="#gallery"
+    class="nav__logo intro-fade"
+    style="--delay: 500ms"
+    data-nav="gallery"
+    id="brand-logo"
+  >
+    {exhibition.brand}
+  </a>
+
+  <nav class="nav__links intro-fade" style="--delay: 560ms" aria-label="Primary navigation">
+    <a href="#gallery" class="nav__link is-active" data-nav="gallery">Index</a>
+    <a href="#list" class="nav__link" data-nav="list">Catalog</a>
+    <button type="button" class="nav__link" data-modal="exhibitions">Exhibitions</button>
+    <button type="button" class="nav__link" data-modal="artists">Artists</button>
+    <button type="button" class="nav__link" data-modal="advisory">Advisory</button>
+  </nav>
+
+  <div class="nav__right intro-fade" style="--delay: 620ms">
+    <button type="button" class="search-pill" id="open-search" aria-label="Search artworks">
+      <svg class="search-pill__icon" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.8" />
+        <path d="M10.7 10.7L14 14" stroke-linecap="round" />
+      </svg>
+      <span class="search-pill__text">Search…</span>
+      <kbd class="search-pill__kbd">⌘K</kbd>
+    </button>
+
+    <button
+      type="button"
+      class="nav__icon-btn nav__heart"
+      data-modal="saved"
+      aria-label="Saved works"
+      title="Saved works"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 20.2s-7-4.6-9.1-8.5C1.3 8.8 2.9 5 6.6 5c2.1 0 3.7 1.1 5.4 3 1.7-1.9 3.3-3 5.4-3 3.7 0 5.3 3.8 3.7 6.7-2.1 3.9-9.1 8.5-9.1 8.5z"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <span id="saved-dot" class="saved-dot" aria-hidden="true"></span>
+    </button>
+
+    <button type="button" class="nav__icon-btn nav__bag" id="open-bag" aria-label="Open bag" title="Collector bag">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 8h12l1 12H5L6 8z" stroke-linejoin="round" />
+        <path d="M9 8V6.5a3 3 0 0 1 6 0V8" stroke-linecap="round" />
+      </svg>
+      <span id="bag-badge" class="bag-badge" aria-live="polite">0</span>
+    </button>
+
+    {adminSession.authenticated ? (
+      <div class="curator-wrap" id="curator-wrap">
+        <button
+          type="button"
+          class="curator-pill"
+          id="curator-menu-btn"
+          aria-expanded="false"
+          aria-haspopup="menu"
+          title={adminSession.email || 'Signed in as Curator'}
+        >
+          <span class="curator-dot" aria-hidden="true"></span>
+          <span>Curator</span>
+        </button>
+        <div class="curator-menu" id="curator-menu" role="menu" aria-hidden="true">
+          <div class="curator-menu__head">{adminSession.email}</div>
+          <a href="/admin" class="curator-menu__item" role="menuitem">Curator Studio ↗</a>
+          <a href="/admin#exhibitions" class="curator-menu__item" role="menuitem">Manage Exhibitions ↗</a>
+          <a href="/admin#inquiries" class="curator-menu__item" role="menuitem">Inquiries &amp; Leads ↗</a>
+          <button
+            type="button"
+            class="curator-menu__item curator-menu__item--logout"
+            id="storefront-logout-btn"
+            role="menuitem"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    ) : (
+      <a
+        href="/admin"
+        class="nav__icon-btn nav__account"
+        aria-label="Curator Sign In"
+        title="Curator Sign In"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4.5 20c1.7-3.5 4.4-5 7.5-5s5.8 1.5 7.5 5" stroke-linecap="round" />
+        </svg>
+      </a>
+    )}
+
+    <button
+      type="button"
+      class="nav__icon-btn nav__mobile-btn"
+      id="mobile-menu-btn"
+      aria-label="Open menu"
+      aria-expanded="false"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+  <div class="mobile-menu__links">
+    <button type="button" class="mobile-menu__item" data-nav="gallery" data-close-mobile>
+      3D Viewing Room
+    </button>
+    <button type="button" class="mobile-menu__item" data-nav="list" data-close-mobile>
+      Catalog &amp; Filters
+    </button>
+    <button type="button" class="mobile-menu__item" data-modal="exhibitions" data-close-mobile>
+      Exhibitions &amp; Seasons
+    </button>
+    <button type="button" class="mobile-menu__item" id="mobile-search-trigger" data-close-mobile>
+      Search Exhibition
+    </button>
+    <button type="button" class="mobile-menu__item" data-modal="artists" data-close-mobile>
+      Exhibiting Artists
+    </button>
+    <button type="button" class="mobile-menu__item" data-modal="advisory" data-close-mobile>
+      Private Art Advisory
+    </button>
+    <button type="button" class="mobile-menu__item" data-modal="saved" data-close-mobile>
+      Saved Works
+    </button>
+    <button type="button" class="mobile-menu__item" data-modal="help" data-close-mobile>
+      Shipping &amp; FAQ
+    </button>
+    {adminSession.authenticated ? (
+      <Fragment>
+        <a href="/admin" class="mobile-menu__item mobile-menu__item--admin">
+          ● Curator Studio ({adminSession.email}) →
+        </a>
+        <button type="button" class="mobile-menu__item" id="mobile-logout-btn">
+          Sign Out Curator Session
+        </button>
+      </Fragment>
+    ) : (
+      <a href="/admin" class="mobile-menu__item mobile-menu__item--admin">
+        Curator Sign In →
+      </a>
+    )}
+  </div>
+</div>

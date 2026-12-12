@@ -1,0 +1,146 @@
+---
+import { calculateArtworkPrice, formatMoney } from '../lib/pricing';
+import type { Artwork, Exhibition } from '../types/gallery';
+
+interface Props {
+  artworks: Artwork[];
+  exhibitions: Exhibition[];
+  activeExhibition: Exhibition;
+}
+
+const { artworks, exhibitions, activeExhibition } = Astro.props;
+const mediums = Array.from(new Set(artworks.map((a) => a.medium)));
+const cards = artworks.map((work) => {
+  const priced = calculateArtworkPrice(work, {});
+  const isSoldOut = work.status === 'sold_out' || work.editionStock < 1;
+  return { work, priced, isSoldOut };
+});
+const hasMultipleExhibitions = exhibitions.length > 1;
+---
+
+<section id="list" aria-hidden="true" aria-label="Exhibition collection list">
+  <div class="list__shell">
+    <div class="list__head">
+      <div>
+        <h2 class="list__title" id="list-title">
+          {hasMultipleExhibitions ? 'ALL EXHIBITIONS — CATALOG' : `${activeExhibition.title.toUpperCase()} — ALL WORKS`}
+        </h2>
+        <span class="list__sub" id="list-sub">
+          {artworks.length} Curated Works · Original Canvases &amp; Archival Editions
+        </span>
+      </div>
+      <div class="list__controls">
+        <label class="list__avail-toggle">
+          <input type="checkbox" id="list-available-only" />
+          <span>Available Only</span>
+        </label>
+        <input
+          type="search"
+          class="list__search"
+          id="list-search"
+          placeholder="Filter by title or artist…"
+          aria-label="Filter catalog works"
+        />
+        <select class="list__sort" id="list-sort" aria-label="Sort artworks">
+          <option value="curated">Curated Order</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="newest">Newest Year</option>
+        </select>
+      </div>
+    </div>
+
+    <div
+      class="list__collections"
+      id="list-collections"
+      role="group"
+      aria-label="Collection filter"
+      hidden={!hasMultipleExhibitions}
+    >
+      <button type="button" class="filter-pill is-active" data-collection="all">
+        All Collections ({artworks.length})
+      </button>
+      {exhibitions.map((ex) => (
+        <button type="button" class="filter-pill" data-collection={ex.slug}>
+          {ex.title} · {ex.status === 'current' ? 'Current' : ex.status === 'past' ? 'Archive' : 'Upcoming'}
+        </button>
+      ))}
+    </div>
+
+    <div class="list__filters" id="list-filters" role="group" aria-label="Catalog filters">
+      <button type="button" class="filter-pill is-active" data-filter="all">All Works</button>
+      <button type="button" class="filter-pill" data-filter="promo">Featured &amp; On Sale</button>
+      <button type="button" class="filter-pill" data-filter="original">Original 1/1</button>
+      {mediums.map((m) => (
+        <button type="button" class="filter-pill" data-filter={`medium:${m}`}>
+          {m}
+        </button>
+      ))}
+    </div>
+
+    <div class="list__grid" id="list-grid">
+      {cards.map(({ work, priced, isSoldOut }) => (
+        <article class="art-card" data-open-id={work.id}>
+          <div class="art-card__media">
+            <img
+              src={work.imageUrl}
+              alt={`${work.title} by ${work.artist} (${work.year})`}
+              loading="lazy"
+              crossorigin="anonymous"
+            />
+            {(work.promoBadge || priced.hasDiscount || isSoldOut || work.artworkType === 'original') && (
+              <div class="art-card__badges">
+                {isSoldOut ? (
+                  <span class="card-badge card-badge--dark">COLLECTED</span>
+                ) : (
+                  <Fragment>
+                    {work.artworkType === 'original' && (
+                      <span class="card-badge card-badge--orig">ORIGINAL 1/1</span>
+                    )}
+                    {work.promoBadge && work.promoBadge !== 'ORIGINAL 1/1' && (
+                      <span class="card-badge">{work.promoBadge}</span>
+                    )}
+                    {priced.hasDiscount && (
+                      <span class="card-badge card-badge--sale">-{priced.discountPercent}%</span>
+                    )}
+                  </Fragment>
+                )}
+              </div>
+            )}
+          </div>
+          <div class="art-card__body">
+            <h3 class="art-card__title">{work.title}</h3>
+            <p class="art-card__artist">{work.artist}</p>
+            <div class="art-card__footer">
+              <p class="art-card__price">
+                <span>{formatMoney(priced.unitPriceUsd)}</span>
+                {priced.hasDiscount && (
+                  <span class="art-card__compare">{formatMoney(priced.compareAtUnitUsd)}</span>
+                )}
+                <span class="art-card__medium"> · {work.medium}</span>
+              </p>
+              {isSoldOut ? (
+                <button
+                  type="button"
+                  class="quick-add-btn quick-add-btn--inquire"
+                  data-inquire-id={work.id}
+                >
+                  Inquire
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  class="quick-add-btn"
+                  data-quick-add={work.id}
+                  aria-label={`Quick add ${work.title}`}
+                >
+                  + Quick Add
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>

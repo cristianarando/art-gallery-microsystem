@@ -1,0 +1,321 @@
+---
+import {
+  FRAME_OPTIONS,
+  PAPER_OPTIONS,
+  SIGNATURE_OPTIONS,
+  SIZE_OPTIONS,
+  formatDelta
+} from '../lib/pricing';
+---
+
+<section id="page" aria-hidden="true" aria-label="Artwork product page">
+  <div class="page__shell">
+    <div class="page__crumbs">
+      <div class="page__crumb-actions">
+        <button type="button" class="crumb-btn" id="detail-back-gallery">
+          ← Back to 3D Gallery
+        </button>
+        <button type="button" class="crumb-btn crumb-btn--muted" id="detail-back-list">
+          All Works
+        </button>
+        <button type="button" class="crumb-btn crumb-btn--muted" id="detail-exhibition-crumb" hidden>
+          Exhibition
+        </button>
+        <a href="/admin" class="crumb-btn crumb-btn--curator" id="detail-edit-admin" hidden>
+          ✎ Edit in Studio
+        </a>
+      </div>
+      <div class="page__badges" id="detail-badges"></div>
+    </div>
+
+    <div class="page__grid">
+      <div class="page__left">
+        <div class="page__art-box is-frame-unframed" id="detail-art-box">
+          <img id="detail-img" class="page__art-img" src="" alt="" crossorigin="anonymous" />
+          <div class="zoom-lens" id="detail-zoom-lens" aria-hidden="true"></div>
+          <button
+            type="button"
+            class="art-zoom-btn"
+            id="detail-zoom-btn"
+            aria-label="Inspect high-resolution detail"
+            title="Inspect high-resolution detail"
+          >
+            ⤢ Inspect Detail
+          </button>
+        </div>
+
+        <div class="page__meta-row page__delayed" data-delayed>
+          <span id="detail-edition">1/1</span>
+          <button type="button" class="page__meta-btn" id="view-in-room-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" stroke-linejoin="round" />
+              <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke-linejoin="round" />
+            </svg>
+            <span>View in room</span>
+          </button>
+          <button type="button" class="page__meta-btn" id="bookmark-btn" aria-label="Save artwork">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 4h12v17l-6-4-6 4V4z" stroke-linejoin="round" />
+            </svg>
+            <span id="bookmark-label">Save</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="page__right page__delayed" id="detail-delayed" data-delayed>
+        <div class="page__header">
+          <div class="page__heading-wrap">
+            <h2 id="detail-title" class="page__title"></h2>
+            <p id="detail-artist" class="page__artist"></p>
+          </div>
+          <div class="page__price-block">
+            <div class="page__price-line">
+              <span id="detail-price" class="page__price"></span>
+              <span id="detail-compare-price" class="page__compare-price"></span>
+              <span id="detail-discount-pill" class="page__discount-pill"></span>
+            </div>
+            <p id="detail-breakdown" class="page__breakdown"></p>
+          </div>
+        </div>
+
+        <p id="detail-desc" class="page__desc"></p>
+
+        <!-- Shown exclusively for Original 1/1 works -->
+        <div class="original-spec-card" id="detail-original-spec" hidden>
+          <div class="original-spec-card__head">
+            <span>UNIQUE STUDIO ORIGINAL (1/1)</span>
+            <span id="detail-orig-medium"></span>
+          </div>
+          <div class="original-spec-card__dims" id="detail-orig-dims"></div>
+          <p class="original-spec-card__note">
+            One-of-a-kind physical work. Ships crated with hand-signed certificate of authenticity
+            and full gallery provenance dossier.
+          </p>
+        </div>
+
+        <div class="option-groups">
+          <!-- Print-only specification selectors -->
+          <div class="print-only-options" id="print-only-options">
+            <div class="option-group">
+              <div class="option-group__head">
+                <span>Paper</span>
+                <span class="option-group__val" id="val-paper">{PAPER_OPTIONS[0].label}</span>
+              </div>
+              <div class="chips" id="chips-paper">
+                {PAPER_OPTIONS.map((opt, idx) => (
+                  <button
+                    type="button"
+                    class={`chip ${idx === 0 ? 'is-selected' : ''}`}
+                    data-group="paper"
+                    data-value={opt.label}
+                    data-delta={opt.priceDeltaUsd}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.priceDeltaUsd > 0 && (
+                      <span class="chip__delta" data-chip-delta={opt.priceDeltaUsd}>
+                        {formatDelta(opt.priceDeltaUsd)}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div class="option-group">
+              <div class="option-group__head">
+                <span>Size</span>
+                <span class="option-group__val" id="val-size">{SIZE_OPTIONS[0].label}</span>
+              </div>
+              <div class="chips" id="chips-size">
+                {SIZE_OPTIONS.map((opt, idx) => (
+                  <button
+                    type="button"
+                    class={`chip ${idx === 0 ? 'is-selected' : ''}`}
+                    data-group="size"
+                    data-value={opt.label}
+                    data-delta={opt.priceDeltaUsd}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.priceDeltaUsd > 0 && (
+                      <span class="chip__delta" data-chip-delta={opt.priceDeltaUsd}>
+                        {formatDelta(opt.priceDeltaUsd)}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div class="option-group">
+              <div class="option-group__head">
+                <span>Signature</span>
+                <span class="option-group__val" id="val-signature">
+                  {SIGNATURE_OPTIONS[0].label}
+                </span>
+              </div>
+              <div class="chips" id="chips-signature">
+                {SIGNATURE_OPTIONS.map((opt, idx) => (
+                  <button
+                    type="button"
+                    class={`chip ${idx === 0 ? 'is-selected' : ''}`}
+                    data-group="signature"
+                    data-value={opt.label}
+                    data-delta={opt.priceDeltaUsd}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.priceDeltaUsd > 0 && (
+                      <span class="chip__delta" data-chip-delta={opt.priceDeltaUsd}>
+                        {formatDelta(opt.priceDeltaUsd)}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div class="option-group" id="frame-option-group">
+            <div class="option-group__head">
+              <span>Frame</span>
+              <span class="option-group__val" id="val-frame">{FRAME_OPTIONS[0].label}</span>
+            </div>
+            <div class="frame-chips" id="chips-frame">
+              {FRAME_OPTIONS.map((opt, idx) => (
+                <button
+                  type="button"
+                  class={`frame-chip ${idx === 0 ? 'is-selected' : ''}`}
+                  data-group="frame"
+                  data-value={opt.label}
+                  data-frame-variant={opt.variant}
+                  data-delta={opt.priceDeltaUsd}
+                >
+                  <img
+                    class={`frame-chip__thumb ${
+                      opt.variant === 'oak'
+                        ? 'frame-chip__thumb--oak'
+                        : opt.variant === 'ebony'
+                          ? 'frame-chip__thumb--ebony'
+                          : ''
+                    }`}
+                    data-frame-thumb
+                    src=""
+                    alt=""
+                    crossorigin="anonymous"
+                  />
+                  <div class="frame-chip__meta">
+                    <span class="frame-chip__label">{opt.label}</span>
+                    <span class="frame-chip__price" data-chip-delta={opt.priceDeltaUsd}>
+                      {opt.priceDeltaUsd > 0 ? formatDelta(opt.priceDeltaUsd) : 'Included'}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div class="buy-row" id="buy-row">
+          <div class="qty-box" id="qty-box" aria-label="Quantity selector">
+            <button type="button" class="qty-btn" id="qty-dec" aria-label="Decrease quantity">
+              −
+            </button>
+            <span id="qty-val">1</span>
+            <button type="button" class="qty-btn" id="qty-inc" aria-label="Increase quantity">
+              +
+            </button>
+          </div>
+          <button type="button" class="add-bag-btn" id="add-to-bag-btn">ADD TO BAG</button>
+          <button type="button" class="buy-now-btn" id="buy-now-btn">BUY NOW</button>
+        </div>
+
+        <!-- Shown when Collected / Sold Out -->
+        <div class="inquire-row" id="sold-out-actions" hidden>
+          <p class="inquire-row__note" id="sold-out-note">
+            This work has been collected. Our curatorial team can source similar pieces or arrange a
+            studio commission.
+          </p>
+          <button type="button" class="inquire-btn" id="inquire-similar-btn">
+            INQUIRE SIMILAR WORK →
+          </button>
+        </div>
+
+        <div class="trust-strip" id="detail-trust">
+          <span id="detail-craft-note">Signed Certificate of Authenticity</span>
+          <span>·</span>
+          <span id="detail-ship-note">Complimentary shipping over $150</span>
+          <span>·</span>
+          <span id="detail-stock-note">In stock</span>
+        </div>
+
+        <div class="coa-note">
+          Prices listed in USD · International cards convert automatically via your bank · Insured
+          museum packaging
+        </div>
+
+        <div class="accordions" id="accordions">
+          <div class="acc-item">
+            <button type="button" class="acc-trigger" aria-expanded="false">
+              <span>Paper &amp; Framing Specs</span>
+              <span class="acc-plus">+</span>
+            </button>
+            <div class="acc-panel">
+              <div class="acc-body">
+                Art Paper is a smooth 200 gsm matte stock. Fine Art Paper is a 310 gsm cotton rag
+                with a soft texture. Recycled Paper is 100% post-consumer fibre. Original 1/1 works
+                ship on gallery-grade stretched canvas or linen.
+              </div>
+            </div>
+          </div>
+
+          <div class="acc-item">
+            <button type="button" class="acc-trigger" aria-expanded="false">
+              <span>Artist &amp; Provenance</span>
+              <span class="acc-plus">+</span>
+            </button>
+            <div class="acc-panel">
+              <div class="acc-body" id="acc-provenance-body">
+                Authenticated studio edition accompanied by a signed Aurelia Gallery provenance
+                dossier.
+              </div>
+            </div>
+          </div>
+
+          <div class="acc-item">
+            <button type="button" class="acc-trigger" aria-expanded="false">
+              <span>Delivery Info</span>
+              <span class="acc-plus">+</span>
+            </button>
+            <div class="acc-panel">
+              <div class="acc-body">
+                Prints are made to order and ship rolled in an archival tube within 3–5 working days.
+                Framed pieces and original 1/1 works ship flat in protective crating within 7–10
+                working days. All pricing is in USD; international cards convert automatically at
+                your bank's rate.
+              </div>
+            </div>
+          </div>
+
+          <div class="acc-item">
+            <button type="button" class="acc-trigger" aria-expanded="false">
+              <span>Returns Policy</span>
+              <span class="acc-plus">+</span>
+            </button>
+            <div class="acc-panel">
+              <div class="acc-body">
+                Unframed prints can be returned within 30 days in their original tube. Signed editions
+                and unique 1/1 originals are final sale.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="collection page__delayed" data-delayed>
+    <div class="collection__shell">
+      <h3 class="collection__heading">CURATED FOR YOU</h3>
+      <div class="collection__row" id="collection-row"></div>
+    </div>
+  </div>
+</section>

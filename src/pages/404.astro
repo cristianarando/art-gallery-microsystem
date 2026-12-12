@@ -1,0 +1,30 @@
+---
+import SeoPageLayout from '../layouts/SeoPageLayout.astro';
+import { getExhibitionSettings } from '../lib/store';
+
+Astro.response.status = 404;
+
+const settings = getExhibitionSettings();
+const seo = {
+  title: `Page Not Found — ${settings.brand} Gallery`,
+  description: settings.description,
+  canonicalPath: '/404',
+  noindex: true
+};
+---
+
+<SeoPageLayout seo={seo}>
+  <section class="seo-notfound">
+    <p class="seo-kicker">404 · GALLERY PAGE NOT FOUND</p>
+    <h1 class="seo-h1">The Page Has Moved</h1>
+    <p class="seo-lead" style="margin:14px auto 24px">
+      Step back into our interactive 3D Chelsea White-Cube viewing room or explore our complete
+      roster of exhibitions and artists.
+    </p>
+    <div class="seo-actions" style="justify-content:center;margin:0">
+      <a href="/" class="btn-primary">Enter 3D Viewing Room →</a>
+      <a href="/exhibitions" class="btn-secondary">Browse Exhibitions</a>
+      <a href="/artists" class="btn-secondary">Represented Artists</a>
+    </div>
+  </section>
+</SeoPageLayout>

@@ -1,0 +1,131 @@
+---
+import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { calculateArtworkPrice, formatMoney } from '../../lib/pricing';
+import { buildArtistJsonLd, getSiteOrigin } from '../../lib/seo';
+import { getExhibitionSettings, getPublicArtistBySlug } from '../../lib/store';
+
+const slug = Astro.params.slug || '';
+const settings = getExhibitionSettings();
+const origin = getSiteOrigin(Astro.site);
+const artist = getPublicArtistBySlug(slug);
+
+if (!artist) {
+  Astro.response.status = 404;
+}
+
+const seo = artist
+  ? {
+      title: `${artist.name} — Original Artworks & Archival Prints | ${settings.brand} Gallery`,
+      description: artist.bio,
+      canonicalPath: `/artist/${artist.slug}`,
+      ogType: 'profile' as const,
+      ogImage: artist.coverImage,
+      ogImageAlt: `Artwork by ${artist.name} at ${settings.brand} Gallery`,
+      preloadImage: artist.coverImage,
+      jsonLd: buildArtistJsonLd(origin, settings, artist)
+    }
+  : {
+      title: `Artist Not Found — ${settings.brand} Gallery`,
+      description: settings.description,
+      canonicalPath: `/artist/${slug}`,
+      noindex: true
+    };
+---
+
+<SeoPageLayout seo={seo} activeNav="artists">
+  {!artist ? (
+    <section class="seo-notfound">
+      <p class="seo-kicker">404 · ARTIST NOT FOUND</p>
+      <h1 class="seo-h1">Artist Not Found</h1>
+      <p class="seo-lead" style="margin:14px auto 24px">
+        We couldn’t locate a public roster profile for this artist.
+      </p>
+      <div class="seo-actions" style="justify-content:center;margin:0">
+        <a href="/artists" class="btn-primary">View Represented Artists →</a>
+        <a href="/" class="btn-secondary">Enter 3D Room</a>
+      </div>
+    </section>
+  ) : (
+    <article>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Gallery</a>
+        <span aria-hidden="true">/</span>
+        <a href="/artists">Artists</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{artist.name}</span>
+      </nav>
+
+      <section class="seo-banner">
+        <div>
+          <p class="seo-kicker">REPRESENTED ARTIST · PORTFOLIO &amp; PROVENANCE</p>
+          <h1 class="seo-h1">{artist.name}</h1>
+          <p class="seo-lead" style="margin-top:14px">{artist.bio}</p>
+          <p style="font-family:var(--font-mono);font-size:12px;color:var(--ink-60);margin:0 0 18px">
+            {artist.artworkCount} Works in Collection · {artist.availableCount} Available to Acquire
+          </p>
+          <div class="seo-actions" style="margin:0">
+            <a href={`/?view=list&q=${encodeURIComponent(artist.name)}`} class="btn-primary">
+              Filter Catalog for {artist.name} →
+            </a>
+            {artist.exhibitions[0] && (
+              <a
+                href={`/?exhibition=${encodeURIComponent(artist.exhibitions[0].slug)}`}
+                class="btn-secondary"
+              >
+                Walk Exhibition in 3D
+              </a>
+            )}
+          </div>
+        </div>
+        <div class="seo-banner__cover" style="aspect-ratio:3 / 4">
+          <img
+            src={artist.coverImage}
+            alt={`Signature work by ${artist.name}`}
+            fetchpriority="high"
+            crossorigin="anonymous"
+          />
+        </div>
+      </section>
+
+      <section class="seo-section" aria-label={`Artworks by ${artist.name}`}>
+        <div class="seo-section__head">
+          <h2 class="seo-section__title">Selected Works ({artist.artworks.length})</h2>
+          <a href="/artists" class="seo-section__link">All Represented Artists →</a>
+        </div>
+
+        <div class="card-grid">
+          {artist.artworks.map((work) => {
+            const priced = calculateArtworkPrice(work, {});
+            const isSoldOut = work.status === 'sold_out' || work.editionStock < 1;
+            return (
+              <a href={`/artwork/${work.slug}`} class="card">
+                <div class="card__media">
+                  <img
+                    src={work.imageUrl}
+                    alt={`${work.title} by ${work.artist} (${work.year})`}
+                    loading="lazy"
+                    crossorigin="anonymous"
+                  />
+                </div>
+                <div class="card__body">
+                  <h3 class="card__title">{work.title}</h3>
+                  <p class="card__sub">
+                    {work.year} · {work.medium}
+                  </p>
+                  <div class="card__meta">
+                    <span>
+                      {isSoldOut
+                        ? 'Collected'
+                        : `${work.artworkType === 'original' ? 'Original 1/1 · ' : ''}${formatMoney(priced.unitPriceUsd)}`}
+                    </span>
+                    <span>Inspect →</span>
+                  </div>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    </article>
+  )}
+</SeoPageLayout>

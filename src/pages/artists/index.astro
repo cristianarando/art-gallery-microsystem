@@ -1,0 +1,65 @@
+---
+import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { buildDirectoryJsonLd, getSiteOrigin, truncateMeta } from '../../lib/seo';
+import { getExhibitionSettings, listPublicArtists } from '../../lib/store';
+
+const settings = getExhibitionSettings();
+const artists = listPublicArtists();
+const origin = getSiteOrigin(Astro.site);
+
+const seo = {
+  title: `Represented Artists & Studios — ${settings.brand} Gallery`,
+  description: `Discover contemporary painters and fine-art printmakers represented by ${settings.brand} Gallery. View artist biographies, studio provenance, and available works.`,
+  canonicalPath: '/artists',
+  ogImage: artists[0]?.coverImage,
+  ogImageAlt: `${settings.brand} Gallery Represented Artists`,
+  jsonLd: buildDirectoryJsonLd(
+    origin,
+    settings,
+    `${settings.brand} Gallery Represented Artists`,
+    '/artists',
+    'Artists',
+    artists.map((a) => ({ name: a.name, path: `/artist/${a.slug}` }))
+  )
+};
+---
+
+<SeoPageLayout seo={seo} activeNav="artists">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">Gallery</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Artists</span>
+  </nav>
+
+  <header style="margin-bottom:32px">
+    <p class="seo-kicker">ROSTER &amp; STUDIO PROVENANCE</p>
+    <h1 class="seo-h1">Represented Artists</h1>
+    <p class="seo-lead" style="margin-top:12px">
+      Explore portfolios, curatorial biographies, and available original canvases or archival museum
+      editions across all artists showcased at {settings.brand} Gallery.
+    </p>
+  </header>
+
+  <div class="card-grid" style="grid-template-columns:repeat(auto-fill, minmax(280px, 1fr))">
+    {artists.map((artist) => (
+      <a href={`/artist/${artist.slug}`} class="card">
+        <div class="card__media">
+          <img
+            src={artist.coverImage}
+            alt={`Selected painting by ${artist.name}`}
+            loading="lazy"
+            crossorigin="anonymous"
+          />
+        </div>
+        <div class="card__body">
+          <h2 class="card__title">{artist.name}</h2>
+          <p class="card__sub">{truncateMeta(artist.bio, 125)}</p>
+          <div class="card__meta">
+            <span>{artist.artworkCount} works · {artist.availableCount} available</span>
+            <span>Portfolio →</span>
+          </div>
+        </div>
+      </a>
+    ))}
+  </div>
+</SeoPageLayout>

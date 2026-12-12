@@ -1,0 +1,82 @@
+---
+import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { buildDirectoryJsonLd, getSiteOrigin } from '../../lib/seo';
+import { getExhibitionSettings, listExhibitions } from '../../lib/store';
+
+const settings = getExhibitionSettings();
+const exhibitions = listExhibitions(false);
+const origin = getSiteOrigin(Astro.site);
+
+const seo = {
+  title: `Curated Exhibitions & Seasonal Salons — ${settings.brand} Gallery`,
+  description: `Explore current, archived, and upcoming exhibitions curated by ${settings.brand} Gallery. Walk each salon inside our 3D Chelsea White-Cube viewing room.`,
+  canonicalPath: '/exhibitions',
+  ogImage: exhibitions[0]?.coverImage,
+  ogImageAlt: `${settings.brand} Gallery Seasonal Exhibitions`,
+  jsonLd: buildDirectoryJsonLd(
+    origin,
+    settings,
+    `${settings.brand} Gallery Exhibitions`,
+    '/exhibitions',
+    'Exhibitions',
+    exhibitions.map((e) => ({ name: e.title, path: `/exhibition/${e.slug}` }))
+  )
+};
+---
+
+<SeoPageLayout seo={seo} activeNav="exhibitions">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">Gallery</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Exhibitions</span>
+  </nav>
+
+  <header style="margin-bottom:32px">
+    <p class="seo-kicker">CURATORIAL PROGRAM · ARCHIVE &amp; SALONS</p>
+    <h1 class="seo-h1">Seasonal Exhibitions</h1>
+    <p class="seo-lead" style="margin-top:12px">
+      Browse our active flagship exhibition, historical seasonal archives, and upcoming previews.
+      Each presentation opens natively in the interactive 3D White-Cube viewing room or as a curated collector dossier.
+    </p>
+  </header>
+
+  <div class="card-grid" style="grid-template-columns:repeat(auto-fill, minmax(310px, 1fr))">
+    {exhibitions.map((ex) => (
+      <article class="card">
+        {ex.coverImage && (
+          <a href={`/exhibition/${ex.slug}`} class="card__media card__media--wide">
+            <img
+              src={ex.coverImage}
+              alt={`${ex.title} exhibition cover`}
+              loading="lazy"
+              crossorigin="anonymous"
+            />
+          </a>
+        )}
+        <div class="card__body">
+          <p class="seo-kicker" style="margin-bottom:4px">
+            {ex.status === 'current'
+              ? 'Current Salon'
+              : ex.status === 'past'
+                ? 'Archived Season'
+                : 'Upcoming Preview'}
+            {ex.season ? ` · ${ex.season}` : ''}
+          </p>
+          <h2 class="card__title">
+            <a href={`/exhibition/${ex.slug}`}>{ex.title}</a>
+          </h2>
+          <p class="card__sub" style="margin-top:4px">{ex.description}</p>
+          <div class="card__meta" style="gap:10px;padding-top:12px">
+            <span>{ex.artworkCount ?? 0} works</span>
+            <span style="display:flex;gap:12px">
+              <a href={`/exhibition/${ex.slug}`} style="text-decoration:underline">Dossier</a>
+              <a href={`/?exhibition=${encodeURIComponent(ex.slug)}`} style="text-decoration:underline">
+                Walk 3D →
+              </a>
+            </span>
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+</SeoPageLayout>

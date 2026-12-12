@@ -1,0 +1,177 @@
+---
+import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { calculateArtworkPrice, formatMoney } from '../../lib/pricing';
+import { buildExhibitionJsonLd, getSiteOrigin, slugifyText } from '../../lib/seo';
+import { getExhibitionSettings, getPublicExhibitionDetailBySlug } from '../../lib/store';
+
+const slug = Astro.params.slug || '';
+const settings = getExhibitionSettings();
+const origin = getSiteOrigin(Astro.site);
+const detail = getPublicExhibitionDetailBySlug(slug);
+
+if (!detail) {
+  Astro.response.status = 404;
+}
+
+const exhibition = detail?.exhibition ?? null;
+const works = detail?.artworks ?? [];
+const otherExhibitions = detail?.otherExhibitions ?? [];
+
+const seo = exhibition
+  ? {
+      title: `${exhibition.title}${exhibition.season ? ` · ${exhibition.season}` : ''} — ${settings.brand} Gallery`,
+      description: exhibition.description || settings.description,
+      canonicalPath: `/exhibition/${exhibition.slug}`,
+      ogType: 'article' as const,
+      ogImage: exhibition.coverImage || works[0]?.imageUrl,
+      ogImageAlt: `${exhibition.title} architectural exhibition at ${settings.brand} Gallery`,
+      preloadImage: exhibition.coverImage || works[0]?.imageUrl,
+      jsonLd: buildExhibitionJsonLd(origin, settings, exhibition, works)
+    }
+  : {
+      title: `Exhibition Not Found — ${settings.brand} Gallery`,
+      description: settings.description,
+      canonicalPath: `/exhibition/${slug}`,
+      noindex: true
+    };
+---
+
+<SeoPageLayout seo={seo} activeNav="exhibition">
+  {!exhibition ? (
+    <section class="seo-notfound">
+      <p class="seo-kicker">404 · EXHIBITION NOT FOUND</p>
+      <h1 class="seo-h1">Exhibition Not Found</h1>
+      <p class="seo-lead" style="margin:14px auto 24px">
+        This seasonal exhibition may have been archived internally by our curatorial studio.
+      </p>
+      <div class="seo-actions" style="justify-content:center;margin:0">
+        <a href="/exhibitions" class="btn-primary">Browse All Exhibitions →</a>
+        <a href="/" class="btn-secondary">Enter 3D Room</a>
+      </div>
+    </section>
+  ) : (
+    <article>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Gallery</a>
+        <span aria-hidden="true">/</span>
+        <a href="/exhibitions">Exhibitions</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{exhibition.title}</span>
+      </nav>
+
+      <section class="seo-banner">
+        <div>
+          <p class="seo-kicker">
+            {exhibition.status === 'current'
+              ? 'CURRENT SALON'
+              : exhibition.status === 'past'
+                ? 'ARCHIVED EXHIBITION'
+                : 'UPCOMING PREVIEW'}
+            {exhibition.season ? ` · ${exhibition.season}` : ''}
+          </p>
+          <h1 class="seo-h1">{exhibition.title}</h1>
+          <p class="seo-lead" style="margin-top:14px">{exhibition.description}</p>
+          <p style="font-family:var(--font-mono);font-size:12px;color:var(--ink-60);margin:0 0 20px">
+            {works.length} Curated Works · Single USD Collector Pricing
+          </p>
+          <div class="seo-actions" style="margin:0">
+            <a href={`/?exhibition=${encodeURIComponent(exhibition.slug)}`} class="btn-primary">
+              Walk Exhibition in 3D Room →
+            </a>
+            <a
+              href={`/?exhibition=${encodeURIComponent(exhibition.slug)}&view=list`}
+              class="btn-secondary"
+            >
+              Open Interactive Catalog
+            </a>
+          </div>
+        </div>
+        {(exhibition.coverImage || works[0]?.imageUrl) && (
+          <div class="seo-banner__cover">
+            <img
+              src={exhibition.coverImage || works[0]?.imageUrl}
+              alt={`${exhibition.title} featured artwork`}
+              fetchpriority="high"
+              crossorigin="anonymous"
+            />
+          </div>
+        )}
+      </section>
+
+      <section class="seo-section" aria-label="Exhibition artworks">
+        <div class="seo-section__head">
+          <h2 class="seo-section__title">Works on View ({works.length})</h2>
+          <a href="/artists" class="seo-section__link">Represented Artists →</a>
+        </div>
+
+        <div class="card-grid">
+          {works.map((work) => {
+            const priced = calculateArtworkPrice(work, {});
+            const isSoldOut = work.status === 'sold_out' || work.editionStock < 1;
+            return (
+              <article class="card">
+                <a href={`/artwork/${work.slug}`} class="card__media">
+                  <img
+                    src={work.imageUrl}
+                    alt={`${work.title} by ${work.artist} (${work.year})`}
+                    loading="lazy"
+                    crossorigin="anonymous"
+                  />
+                </a>
+                <div class="card__body">
+                  <h3 class="card__title">
+                    <a href={`/artwork/${work.slug}`}>{work.title}</a>
+                  </h3>
+                  <p class="card__sub">
+                    <a href={`/artist/${slugifyText(work.artist)}`}>{work.artist}</a> · {work.year}
+                  </p>
+                  <div class="card__meta">
+                    <span>
+                      {isSoldOut
+                        ? 'Collected'
+                        : `${work.artworkType === 'original' ? 'Original 1/1 · ' : ''}${formatMoney(priced.unitPriceUsd)}`}
+                    </span>
+                    <a href={`/artwork/${work.slug}`}>Details →</a>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {otherExhibitions.length > 0 && (
+        <section class="seo-section" aria-label="Other seasonal exhibitions">
+          <div class="seo-section__head">
+            <h2 class="seo-section__title">Explore Other Seasons</h2>
+            <a href="/exhibitions" class="seo-section__link">All Exhibitions →</a>
+          </div>
+          <div class="card-grid">
+            {otherExhibitions.map((other) => (
+              <a href={`/exhibition/${other.slug}`} class="card">
+                {other.coverImage && (
+                  <div class="card__media card__media--wide">
+                    <img
+                      src={other.coverImage}
+                      alt={other.title}
+                      loading="lazy"
+                      crossorigin="anonymous"
+                    />
+                  </div>
+                )}
+                <div class="card__body">
+                  <h3 class="card__title">{other.title}</h3>
+                  <p class="card__sub">{other.season || other.status}</p>
+                  <div class="card__meta">
+                    <span>{other.artworkCount ?? 0} works</span>
+                    <span>Explore →</span>
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+    </article>
+  )}
+</SeoPageLayout>

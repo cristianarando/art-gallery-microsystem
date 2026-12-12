@@ -1,0 +1,152 @@
+---
+import { getSiteOrigin, toAbsoluteUrl, truncateMeta } from '../lib/seo';
+import { getExhibitionSettings, listExhibitions, listPublicArtists } from '../lib/store';
+import type { SeoMeta } from '../types/gallery';
+import '../styles/seo-pages.css';
+
+interface Props {
+  seo: SeoMeta;
+  activeNav?: 'exhibitions' | 'artists' | 'artwork' | 'exhibition';
+}
+
+const { seo, activeNav } = Astro.props;
+const settings = getExhibitionSettings();
+const exhibitions = listExhibitions(false);
+const artists = listPublicArtists().slice(0, 6);
+
+const origin = getSiteOrigin(Astro.site);
+const canonicalUrl = toAbsoluteUrl(seo.canonicalPath, origin);
+const ogImage = toAbsoluteUrl(
+  seo.ogImage ||
+    exhibitions[0]?.coverImage ||
+    'https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?auto=format&fit=crop&w=850&h=1144&q=85',
+  origin
+);
+const metaDescription = truncateMeta(seo.description || settings.description, 158);
+const robotsContent = seo.noindex
+  ? 'noindex, follow'
+  : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+const ogType = seo.ogType || 'website';
+const ogImageAlt = seo.ogImageAlt || seo.title;
+const jsonLdString = seo.jsonLd ? JSON.stringify(seo.jsonLd).replace(/</g, '\\u003c') : '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{seo.title}</title>
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content={robotsContent} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={canonicalUrl} />
+    <link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    {seo.preloadImage && <link rel="preload" as="image" href={toAbsoluteUrl(seo.preloadImage, origin)} fetchpriority="high" />}
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content={`${settings.brand} Gallery`} />
+    <meta property="og:title" content={seo.title} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    {ogType === 'product' && seo.priceUsd !== undefined && (
+      <Fragment>
+        <meta property="product:price:amount" content={seo.priceUsd.toFixed(2)} />
+        <meta property="product:price:currency" content="USD" />
+        <meta
+          property="product:availability"
+          content={seo.availability === 'oos' ? 'out of stock' : 'in stock'}
+        />
+      </Fragment>
+    )}
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={seo.title} />
+    <meta name="twitter:description" content={metaDescription} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    <meta name="theme-color" content="#F4F2EE" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F4F2EE'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23171615' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    {jsonLdString && <script type="application/ld+json" set:html={jsonLdString} />}
+  </head>
+  <body>
+    <header class="seo-nav">
+      <div class="seo-nav__inner">
+        <a href="/" class="seo-brand">{settings.brand}</a>
+        <nav class="seo-nav__links" aria-label="Gallery directory navigation">
+          <a href="/">3D Viewing Room</a>
+          <a href="/?view=list">Catalog</a>
+          <a href="/exhibitions" class={activeNav === 'exhibitions' ? 'is-current' : ''}>
+            Exhibitions
+          </a>
+          <a href="/artists" class={activeNav === 'artists' ? 'is-current' : ''}>
+            Artists
+          </a>
+        </nav>
+        <a href="/" class="seo-nav__cta">Enter 3D Room →</a>
+      </div>
+    </header>
+
+    <main class="seo-main">
+      <slot />
+    </main>
+
+    <footer class="seo-footer">
+      <div class="seo-footer__inner">
+        <div>
+          <a href="/" class="seo-brand">{settings.brand} Gallery</a>
+          <p style="font-size:13.5px;color:var(--ink-60);margin:10px 0 12px;max-width:44ch">
+            {settings.description}
+          </p>
+          <p style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-60);margin:0">
+            Concierge: <a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a> ·{' '}
+            <a href="/sitemap.xml">Sitemap</a> · <a href="/llms.txt">LLMs Index</a>
+          </p>
+        </div>
+
+        <div>
+          <h3>Exhibitions</h3>
+          <ul>
+            <li><a href="/exhibitions">All Curated Exhibitions</a></li>
+            {exhibitions.map((ex) => (
+              <li>
+                <a href={`/exhibition/${ex.slug}`}>
+                  {ex.title} {ex.season ? `(${ex.season})` : ''}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3>Represented Artists</h3>
+          <ul>
+            <li><a href="/artists">Complete Artist Roster</a></li>
+            {artists.map((artist) => (
+              <li>
+                <a href={`/artist/${artist.slug}`}>
+                  {artist.name} ({artist.artworkCount})
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

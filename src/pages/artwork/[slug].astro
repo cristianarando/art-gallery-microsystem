@@ -1,0 +1,244 @@
+---
+import SeoPageLayout from '../../layouts/SeoPageLayout.astro';
+import { calculateArtworkPrice, formatMoney } from '../../lib/pricing';
+import { buildArtworkJsonLd, getArtworkFaqs, getSiteOrigin } from '../../lib/seo';
+import { getExhibitionSettings, getPublicArtworkDetailBySlug } from '../../lib/store';
+
+const slug = Astro.params.slug || '';
+const settings = getExhibitionSettings();
+const origin = getSiteOrigin(Astro.site);
+const detail = getPublicArtworkDetailBySlug(slug);
+
+if (!detail) {
+  Astro.response.status = 404;
+}
+
+const artwork = detail?.artwork ?? null;
+const exhibition = detail?.exhibition ?? null;
+const priced = artwork ? calculateArtworkPrice(artwork, {}) : null;
+const isSoldOut = artwork ? artwork.status === 'sold_out' || artwork.editionStock < 1 : true;
+const faqs = artwork ? getArtworkFaqs(settings, artwork) : [];
+
+const seo = artwork && detail && priced
+  ? {
+      title: `${artwork.title} by ${artwork.artist} (${artwork.year}) — ${settings.brand} Gallery`,
+      description: `${artwork.artworkType === 'original' ? 'Original 1/1 artwork' : 'Museum archival print'}: ${artwork.medium}. ${artwork.description}`,
+      canonicalPath: `/artwork/${artwork.slug}`,
+      ogType: 'product' as const,
+      ogImage: artwork.imageUrl,
+      ogImageAlt: `${artwork.title} by ${artwork.artist}, ${artwork.year} (${artwork.medium})`,
+      preloadImage: artwork.imageUrl,
+      priceUsd: priced.unitPriceUsd,
+      availability: isSoldOut ? ('oos' as const) : ('instock' as const),
+      jsonLd: buildArtworkJsonLd(origin, settings, artwork, exhibition, detail.artistSlug)
+    }
+  : {
+      title: `Artwork Not Found — ${settings.brand} Gallery`,
+      description: settings.description,
+      canonicalPath: `/artwork/${slug}`,
+      noindex: true
+    };
+
+const viewInRoomHref =
+  artwork && exhibition
+    ? `/?exhibition=${encodeURIComponent(exhibition.slug)}&focus=${encodeURIComponent(artwork.slug)}`
+    : artwork
+      ? `/?focus=${encodeURIComponent(artwork.slug)}`
+      : '/';
+---
+
+<SeoPageLayout seo={seo} activeNav="artwork">
+  {!artwork || !detail || !priced ? (
+    <section class="seo-notfound">
+      <p class="seo-kicker">404 · WORK UNAVAILABLE</p>
+      <h1 class="seo-h1">Artwork Not Found</h1>
+      <p class="seo-lead" style="margin:14px auto 24px">
+        This work may be part of a private archive or currently hidden by the curator.
+      </p>
+      <div class="seo-actions" style="justify-content:center;margin:0">
+        <a href="/" class="btn-primary">Enter 3D Viewing Room →</a>
+        <a href="/exhibitions" class="btn-secondary">Browse Exhibitions</a>
+      </div>
+    </section>
+  ) : (
+    <article>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Gallery</a>
+        <span aria-hidden="true">/</span>
+        {exhibition && (
+          <Fragment>
+            <a href="/exhibitions">Exhibitions</a>
+            <span aria-hidden="true">/</span>
+            <a href={`/exhibition/${exhibition.slug}`}>{exhibition.title}</a>
+            <span aria-hidden="true">/</span>
+          </Fragment>
+        )}
+        <span aria-current="page">{artwork.title}</span>
+      </nav>
+
+      <div class="seo-hero-grid">
+        <figure class="seo-art-frame" style="margin:0">
+          <img
+            src={artwork.imageUrl}
+            alt={`${artwork.title} by ${artwork.artist}, ${artwork.year} — ${artwork.medium}`}
+            fetchpriority="high"
+            decoding="async"
+            crossorigin="anonymous"
+          />
+        </figure>
+
+        <div>
+          <p class="seo-kicker">
+            {exhibition ? `${exhibition.title} · ` : ''}
+            {artwork.artworkType === 'original' ? 'ORIGINAL 1/1 WORK' : 'MUSEUM ARCHIVAL EDITION'}
+          </p>
+          <h1 class="seo-h1">{artwork.title}</h1>
+          <p class="seo-byline">
+            by <a href={`/artist/${detail.artistSlug}`}>{artwork.artist}</a>, {artwork.year}
+          </p>
+
+          <div class="seo-price-row">
+            <span class="seo-price">{formatMoney(priced.unitPriceUsd)}</span>
+            {priced.hasDiscount && (
+              <span class="seo-compare">{formatMoney(priced.compareAtUnitUsd)}</span>
+            )}
+            {isSoldOut ? (
+              <span class="seo-pill seo-pill--oos">Collected · Private Collection</span>
+            ) : (
+              <span class="seo-pill seo-pill--orig">
+                {artwork.artworkType === 'original'
+                  ? 'Unique 1 of 1 Available'
+                  : `Available · ${artwork.editionStock} in edition`}
+              </span>
+            )}
+          </div>
+
+          <p class="seo-lead">{artwork.description}</p>
+
+          <div class="seo-actions">
+            <a href={`/?work=${encodeURIComponent(artwork.slug)}`} class="btn-primary">
+              {isSoldOut ? 'Inquire Similar Work →' : 'Configure & Acquire →'}
+            </a>
+            <a href={viewInRoomHref} class="btn-secondary">
+              View in 3D Viewing Room →
+            </a>
+          </div>
+
+          <table class="spec-table" aria-label="Artwork details">
+            <tbody>
+              <tr>
+                <th>Artist</th>
+                <td>
+                  <a href={`/artist/${detail.artistSlug}`} style="text-decoration:underline">
+                    {artwork.artist}
+                  </a>
+                </td>
+              </tr>
+              <tr>
+                <th>Year</th>
+                <td>{artwork.year}</td>
+              </tr>
+              <tr>
+                <th>Medium</th>
+                <td>{artwork.medium}</td>
+              </tr>
+              {artwork.originalDimensions && (
+                <tr>
+                  <th>Dimensions</th>
+                  <td>{artwork.originalDimensions}</td>
+                </tr>
+              )}
+              <tr>
+                <th>Edition</th>
+                <td>
+                  {artwork.artworkType === 'original'
+                    ? 'Unique Original Canvas (1/1)'
+                    : 'Museum Archival Print (A3 – A0 & Framed Options)'}
+                </td>
+              </tr>
+              <tr>
+                <th>Provenance</th>
+                <td>{artwork.provenance || `${settings.brand} Gallery Studio Archive`}</td>
+              </tr>
+              {exhibition && (
+                <tr>
+                  <th>Exhibition</th>
+                  <td>
+                    <a href={`/exhibition/${exhibition.slug}`} style="text-decoration:underline">
+                      {exhibition.title} {exhibition.season ? `(${exhibition.season})` : ''}
+                    </a>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+
+          {artwork.artistBio && (
+            <section class="seo-panel">
+              <h2>About {artwork.artist}</h2>
+              <p>{artwork.artistBio}</p>
+            </section>
+          )}
+
+          <section class="faq-list" aria-label="Collector questions and shipping">
+            <h2 class="seo-section__title" style="font-size:24px;margin:0 0 12px">
+              Collector Details &amp; Provenance FAQ
+            </h2>
+            {faqs.map((faq, idx) => (
+              <details class="faq-item" open={idx === 0}>
+                <summary>
+                  <span>{faq.question}</span>
+                  <span aria-hidden="true">+</span>
+                </summary>
+                <p>{faq.answer}</p>
+              </details>
+            ))}
+          </section>
+        </div>
+      </div>
+
+      {detail.relatedInExhibition.length > 0 && (
+        <section class="seo-section" aria-label="More works in this exhibition">
+          <div class="seo-section__head">
+            <h2 class="seo-section__title">
+              More from {exhibition ? exhibition.title : 'This Salon'}
+            </h2>
+            {exhibition && (
+              <a href={`/exhibition/${exhibition.slug}`} class="seo-section__link">
+                View Full Exhibition →
+              </a>
+            )}
+          </div>
+          <div class="card-grid">
+            {detail.relatedInExhibition.map((rel) => {
+              const relPriced = calculateArtworkPrice(rel, {});
+              const relSoldOut = rel.status === 'sold_out' || rel.editionStock < 1;
+              return (
+                <a href={`/artwork/${rel.slug}`} class="card">
+                  <div class="card__media">
+                    <img
+                      src={rel.imageUrl}
+                      alt={`${rel.title} by ${rel.artist} (${rel.year})`}
+                      loading="lazy"
+                      crossorigin="anonymous"
+                    />
+                  </div>
+                  <div class="card__body">
+                    <h3 class="card__title">{rel.title}</h3>
+                    <p class="card__sub">
+                      {rel.artist} · {rel.medium}
+                    </p>
+                    <div class="card__meta">
+                      <span>{relSoldOut ? 'Collected' : formatMoney(relPriced.unitPriceUsd)}</span>
+                      <span>View →</span>
+                    </div>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </article>
+  )}
+</SeoPageLayout>

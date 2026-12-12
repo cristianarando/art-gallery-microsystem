@@ -1,3 +1,4 @@
+import { formatBrandDisplayName } from './brand';
 import type {
   Artwork,
   CalculatedPrice,
@@ -204,9 +205,10 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-export function buildOrderSummaryText(order: Order): string {
+export function buildOrderSummaryText(order: Order, brand?: string): string {
+  const galleryName = brand ? formatBrandDisplayName(brand) : 'Gallery';
   const lines = [
-    `Hello Aurelia Gallery, I would like to finalize my gallery order:`,
+    `Hello ${galleryName}, I would like to finalize my gallery order:`,
     `Order Ref: #${order.orderNumber}`,
     `Collector: ${order.customerName} (${order.customerEmail})`,
     order.customerPhone ? `Phone: ${order.customerPhone}` : '',
@@ -232,19 +234,19 @@ export function buildOrderSummaryText(order: Order): string {
 
 export function buildWhatsAppOrderUrl(
   order: Order,
-  settings: Pick<ExhibitionSettings, 'whatsappNumber'>
+  settings: Pick<ExhibitionSettings, 'whatsappNumber' | 'brand'>
 ): string {
   const digits = (settings.whatsappNumber || '').replace(/\D/g, '') || '15550192834';
-  return `https://wa.me/${digits}?text=${encodeURIComponent(buildOrderSummaryText(order))}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(buildOrderSummaryText(order, settings.brand))}`;
 }
 
 export function buildEmailOrderUrl(
   order: Order,
   settings: Pick<ExhibitionSettings, 'contactEmail' | 'brand'>
 ): string {
-  const email = settings.contactEmail || 'concierge@aureliagallery.art';
-  const subject = `${settings.brand} Order #${order.orderNumber} — ${order.customerName}`;
-  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildOrderSummaryText(order))}`;
+  const email = settings.contactEmail || 'concierge@gallery.art';
+  const subject = `${formatBrandDisplayName(settings.brand)} Order #${order.orderNumber} — ${order.customerName}`;
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildOrderSummaryText(order, settings.brand))}`;
 }
 
 export function buildSimilarWorkInquiryUrls(
@@ -259,7 +261,7 @@ export function buildSimilarWorkInquiryUrls(
   ].join('\n');
 
   const digits = (settings.whatsappNumber || '').replace(/\D/g, '') || '15550192834';
-  const email = settings.contactEmail || 'concierge@aureliagallery.art';
+  const email = settings.contactEmail || 'concierge@gallery.art';
   const subject = `Curatorial Inquiry: Similar work to "${artwork.title}" by ${artwork.artist}`;
 
   return {
@@ -300,7 +302,7 @@ export function buildInquiryConciergeUrls(
 
   const text = lines.join('\n');
   const digits = (settings.whatsappNumber || '').replace(/\D/g, '') || '15550192834';
-  const email = settings.contactEmail || 'concierge@aureliagallery.art';
+  const email = settings.contactEmail || 'concierge@gallery.art';
   const subject = `${settings.brand} Inquiry #${inquiry.inquiryNumber} — ${inquiry.customerName}`;
 
   return {

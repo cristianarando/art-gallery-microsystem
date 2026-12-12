@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getDb } from './db';
+import { formatBrandDisplayName } from './brand';
 import { slugifyText } from './seo';
 import {
   buildEmailOrderUrl,
@@ -88,6 +89,9 @@ function mapArtworkRow(row: Record<string, unknown>): Artwork {
 function mapSettingsRow(row: Record<string, unknown>): ExhibitionSettings {
   return {
     brand: String(row.brand),
+    logoUrl: String(row.logo_url ?? ''),
+    faviconUrl: String(row.favicon_url ?? ''),
+    ogImageUrl: String(row.og_image_url ?? ''),
     title: String(row.title),
     pageTitle: String(row.page_title),
     kicker: String(row.kicker),
@@ -633,6 +637,9 @@ export function updateExhibitionSettings(
     db.prepare(
       `UPDATE exhibition_settings SET
         brand = ?,
+        logo_url = ?,
+        favicon_url = ?,
+        og_image_url = ?,
         title = ?,
         page_title = ?,
         kicker = ?,
@@ -648,7 +655,10 @@ export function updateExhibitionSettings(
         updated_at = CURRENT_TIMESTAMP
       WHERE id = 1`
     ).run(
-      patch.brand !== undefined ? patch.brand.trim() : current.brand,
+      patch.brand !== undefined ? patch.brand.trim() || current.brand : current.brand,
+      patch.logoUrl !== undefined ? patch.logoUrl.trim() : current.logoUrl,
+      patch.faviconUrl !== undefined ? patch.faviconUrl.trim() : current.faviconUrl,
+      patch.ogImageUrl !== undefined ? patch.ogImageUrl.trim() : current.ogImageUrl,
       patch.title !== undefined ? patch.title.trim() : current.title,
       patch.pageTitle !== undefined ? patch.pageTitle.trim() : current.pageTitle,
       patch.kicker !== undefined ? patch.kicker.trim() : current.kicker,
@@ -1281,6 +1291,7 @@ export function getPublicExhibitionDetailBySlug(slug: string): PublicExhibitionD
 }
 
 export function listPublicArtists(): ArtistProfile[] {
+  const brandName = formatBrandDisplayName(getExhibitionSettings().brand);
   const publicArtworks = getAllPublicArtworks();
   const exhibitions = listExhibitions(false);
   const exById = new Map<number, Exhibition>(exhibitions.map((e) => [e.id, e]));
@@ -1314,7 +1325,7 @@ export function listPublicArtists(): ArtistProfile[] {
 
     const bio =
       works.map((w) => w.artistBio.trim()).find((b) => b.length > 0) ||
-      `${first.artist} is a visual artist represented by Aurelia Gallery.`;
+      `${first.artist} is a visual artist represented by ${brandName}.`;
 
     profiles.push({
       slug,

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '../../../lib/auth';
-import { createArtwork, getAllArtworks } from '../../../lib/store';
+import { formatBrandDisplayName } from '../../../lib/brand';
+import { createArtwork, getAllArtworks, getExhibitionSettings } from '../../../lib/store';
 import type { ArtworkStatus, ArtworkType } from '../../../types/gallery';
 
 function json(data: unknown, status = 200): Response {
@@ -53,6 +54,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       ? Number(body.exhibitionId)
       : undefined;
 
+  const brandDisplay = formatBrandDisplayName(getExhibitionSettings().brand);
   const artwork = createArtwork({
     title,
     artist,
@@ -65,7 +67,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       String(body.description || '').trim() ||
       `${title} by ${artist}, presented on museum archival stock.`,
     artistBio: String(body.artistBio || '').trim() || `${artist} — contemporary studio artist.`,
-    provenance: String(body.provenance || '').trim() || 'Aurelia Gallery Curated Archive.',
+    provenance: String(body.provenance || '').trim() || `${brandDisplay} Curated Archive.`,
     featured: Boolean(body.featured),
     discountPercent: Number(body.discountPercent ?? 0),
     promoBadge: String(body.promoBadge || ''),

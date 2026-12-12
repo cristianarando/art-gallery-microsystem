@@ -2,6 +2,9 @@ import type { Artwork, Exhibition, ExhibitionSettings, PromoCode } from '../type
 
 export const DEFAULT_EXHIBITION: ExhibitionSettings = {
   brand: 'Aurelia',
+  logoUrl: '',
+  faviconUrl: '',
+  ogImageUrl: '',
   title: 'Atelier Lumen',
   pageTitle: 'Aurelia Gallery — Atelier Lumen',
   kicker: 'YOU ARE WALKING PAST',

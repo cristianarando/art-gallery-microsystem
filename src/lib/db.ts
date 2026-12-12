@@ -75,6 +75,23 @@ function ensureArtworkColumns(db: DatabaseSync): void {
   }
 }
 
+function ensureExhibitionSettingsColumns(db: DatabaseSync): void {
+  const cols = db
+    .prepare('PRAGMA table_info(exhibition_settings)')
+    .all() as Array<{ name: string }>;
+  const existing = new Set(cols.map((c) => c.name));
+
+  if (!existing.has('logo_url')) {
+    db.exec("ALTER TABLE exhibition_settings ADD COLUMN logo_url TEXT NOT NULL DEFAULT ''");
+  }
+  if (!existing.has('favicon_url')) {
+    db.exec("ALTER TABLE exhibition_settings ADD COLUMN favicon_url TEXT NOT NULL DEFAULT ''");
+  }
+  if (!existing.has('og_image_url')) {
+    db.exec("ALTER TABLE exhibition_settings ADD COLUMN og_image_url TEXT NOT NULL DEFAULT ''");
+  }
+}
+
 function initSchemaAndSeed(db: DatabaseSync): void {
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -98,6 +115,9 @@ function initSchemaAndSeed(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS exhibition_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       brand TEXT NOT NULL,
+      logo_url TEXT NOT NULL DEFAULT '',
+      favicon_url TEXT NOT NULL DEFAULT '',
+      og_image_url TEXT NOT NULL DEFAULT '',
       title TEXT NOT NULL,
       page_title TEXT NOT NULL,
       kicker TEXT NOT NULL,
@@ -220,6 +240,7 @@ function initSchemaAndSeed(db: DatabaseSync): void {
   `);
 
   ensureArtworkColumns(db);
+  ensureExhibitionSettingsColumns(db);
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_exhibitions_order ON exhibitions(is_primary DESC, display_order ASC, id ASC);
@@ -260,12 +281,15 @@ function initSchemaAndSeed(db: DatabaseSync): void {
     if (!settingsRow) {
       db.prepare(
         `INSERT INTO exhibition_settings (
-          id, brand, title, page_title, kicker, cta, description,
+          id, brand, logo_url, favicon_url, og_image_url, title, page_title, kicker, cta, description,
           promo_banner_enabled, promo_banner_text, whatsapp_number, contact_email,
           free_shipping_threshold_usd, rolled_shipping_fee_usd, framed_shipping_fee_usd
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         DEFAULT_EXHIBITION.brand,
+        DEFAULT_EXHIBITION.logoUrl,
+        DEFAULT_EXHIBITION.faviconUrl,
+        DEFAULT_EXHIBITION.ogImageUrl,
         DEFAULT_EXHIBITION.title,
         DEFAULT_EXHIBITION.pageTitle,
         DEFAULT_EXHIBITION.kicker,

@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { formatBrandDisplayName } from '../lib/brand';
 import { calculateArtworkPrice, formatMoney } from '../lib/pricing';
 import { getSiteOrigin } from '../lib/seo';
 import { getSeoSitemapSnapshot } from '../lib/store';
@@ -8,7 +9,7 @@ export const GET: APIRoute = ({ site }) => {
   const { settings, artworks, exhibitions, artists } = getSeoSitemapSnapshot();
 
   const lines: string[] = [
-    `# ${settings.brand} Gallery`,
+    `# ${formatBrandDisplayName(settings.brand)}`,
     '',
     `> ${settings.description}`,
     '',

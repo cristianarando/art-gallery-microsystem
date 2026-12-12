@@ -1,3 +1,9 @@
+import {
+  formatBrandDisplayName,
+  getBrandInitial,
+  getBrandSkuPrefix,
+  resolveBrandOgImage
+} from './brand';
 import { calculateArtworkPrice } from './pricing';
 import type {
   ArtistProfile,
@@ -64,20 +70,44 @@ export function toIsoDate(sqliteTimestamp?: string): string {
 
 export function buildOrganizationNode(
   origin: string,
-  settings: ExhibitionSettings
+  settings: ExhibitionSettings,
+  fallbackOgImage?: string
 ): Record<string, unknown> {
+  const brandName = formatBrandDisplayName(settings.brand);
+  const initial = getBrandInitial(settings.brand);
+  const customLogo = (settings.logoUrl || '').trim();
+  const customFavicon = (settings.faviconUrl || '').trim();
+  const resolvedOg = resolveBrandOgImage(settings, fallbackOgImage);
+
+  const logoNode = customLogo
+    ? {
+        '@type': 'ImageObject',
+        url: toAbsoluteUrl(customLogo, origin)
+      }
+    : customFavicon
+      ? {
+          '@type': 'ImageObject',
+          url: toAbsoluteUrl(customFavicon, origin)
+        }
+      : initial === 'A'
+        ? {
+            '@type': 'ImageObject',
+            url: `${origin}/icon-512.png`,
+            width: 512,
+            height: 512
+          }
+        : {
+            '@type': 'ImageObject',
+            url: `${origin}/favicon.svg?b=${encodeURIComponent(initial)}`
+          };
+
   return {
     '@type': ['ArtGallery', 'Organization'],
     '@id': `${origin}/#organization`,
-    name: `${settings.brand} Gallery`,
+    name: brandName,
     url: origin,
-    logo: {
-      '@type': 'ImageObject',
-      url: `${origin}/icon-512.png`,
-      width: 512,
-      height: 512
-    },
-    image: `${origin}/og-default.png`,
+    logo: logoNode,
+    image: toAbsoluteUrl(resolvedOg.url, origin),
     description: settings.description,
     priceRange: '$50 - $5,000',
     email: settings.contactEmail || undefined,
@@ -93,7 +123,7 @@ export function buildWebsiteNode(
     '@type': 'WebSite',
     '@id': `${origin}/#website`,
     url: origin,
-    name: `${settings.brand} Gallery`,
+    name: formatBrandDisplayName(settings.brand),
     publisher: { '@id': `${origin}/#organization` },
     potentialAction: {
       '@type': 'SearchAction',
@@ -209,10 +239,12 @@ export function buildGalleryHomeGraph(
   exhibitions: Exhibition[],
   artworks: Artwork[]
 ): Record<string, unknown> {
+  const brandName = formatBrandDisplayName(settings.brand);
+  const fallbackCover = activeExhibition.coverImage || artworks[0]?.imageUrl;
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      buildOrganizationNode(origin, settings),
+      buildOrganizationNode(origin, settings, fallbackCover),
       buildWebsiteNode(origin, settings),
       {
         '@type': 'ExhibitionEvent',
@@ -230,7 +262,7 @@ export function buildGalleryHomeGraph(
       },
       {
         '@type': 'ItemList',
-        name: `${settings.brand} Gallery Curated Artworks`,
+        name: `${brandName} Curated Artworks`,
         numberOfItems: artworks.length,
         itemListElement: artworks.map((work, idx) => ({
           '@type': 'ListItem',
@@ -255,7 +287,7 @@ export function buildGalleryHomeGraph(
       },
       {
         '@type': 'CollectionPage',
-        name: `${settings.brand} Gallery Seasonal Exhibitions`,
+        name: `${brandName} Seasonal Exhibitions`,
         url: `${origin}/exhibitions`,
         hasPart: exhibitions.map((ex) => ({
           '@type': 'ExhibitionEvent',
@@ -298,10 +330,10 @@ export function buildArtworkJsonLd(
         name: artwork.title,
         description: artwork.description,
         image: absImg,
-        sku: `AUR-${artwork.id}`,
+        sku: `${getBrandSkuPrefix(settings.brand)}-${artwork.id}`,
         brand: {
           '@type': 'Brand',
-          name: `${settings.brand} Gallery`
+          name: formatBrandDisplayName(settings.brand)
         },
         creator: {
           '@type': 'Person',
@@ -400,7 +432,7 @@ export function buildArtistJsonLd(
       {
         '@type': 'ProfilePage',
         url,
-        name: `${artist.name} — Represented Artist | ${settings.brand} Gallery`,
+        name: `${artist.name} — Represented Artist | ${formatBrandDisplayName(settings.brand)}`,
         mainEntity: {
           '@type': 'Person',
           name: artist.name,

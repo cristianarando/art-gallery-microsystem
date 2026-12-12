@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '../../lib/auth';
+import { isValidBrandAssetUrl } from '../../lib/brand';
 import { updateExhibitionSettings } from '../../lib/store';
 import type { PromoCode } from '../../types/gallery';
 
@@ -17,8 +18,29 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
     });
   }
 
+  const logoUrl = body.logoUrl !== undefined ? String(body.logoUrl).trim() : undefined;
+  const faviconUrl = body.faviconUrl !== undefined ? String(body.faviconUrl).trim() : undefined;
+  const ogImageUrl = body.ogImageUrl !== undefined ? String(body.ogImageUrl).trim() : undefined;
+
+  for (const candidate of [logoUrl, faviconUrl, ogImageUrl]) {
+    if (candidate !== undefined && !isValidBrandAssetUrl(candidate)) {
+      return new Response(
+        JSON.stringify({
+          error: 'Brand asset URL must be an uploaded gallery image or valid HTTPS URL.'
+        }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        }
+      );
+    }
+  }
+
   const result = updateExhibitionSettings({
     brand: body.brand !== undefined ? String(body.brand) : undefined,
+    logoUrl,
+    faviconUrl,
+    ogImageUrl,
     title: body.title !== undefined ? String(body.title) : undefined,
     pageTitle: body.pageTitle !== undefined ? String(body.pageTitle) : undefined,
     kicker: body.kicker !== undefined ? String(body.kicker) : undefined,

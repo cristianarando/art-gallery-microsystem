@@ -95,6 +95,9 @@ export interface PromoCode {
 
 export interface ExhibitionSettings {
   brand: string;
+  logoUrl: string;
+  faviconUrl: string;
+  ogImageUrl: string;
   title: string;
   pageTitle: string;
   kicker: string;

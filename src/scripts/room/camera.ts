@@ -99,9 +99,9 @@ export function sampleContinuousWalkPose(
 export function getFocusPose(slot: ArtworkSlot, portraitSmall: boolean): HallPose {
   const dist = portraitSmall
     ? clamp(Math.max(slot.heightM * 2.15, slot.widthM * 2.25), 3.2, 4.85)
-    : clamp(Math.max(slot.heightM * 1.78, slot.widthM * 1.48), 2.55, 4.15);
-  const y = portraitSmall ? slot.anchorY - 0.44 : slot.anchorY - 0.2;
-  const pitch = portraitSmall ? -0.045 : -0.052;
+    : clamp(Math.max(slot.heightM * 1.92, slot.widthM * 1.58), 2.95, 4.45);
+  const y = portraitSmall ? slot.anchorY - 0.44 : slot.anchorY - 0.16;
+  const pitch = portraitSmall ? -0.045 : -0.025;
 
   if (slot.wall === 'left') {
     return { x: slot.anchorX + dist, y, z: slot.anchorZ, yaw: -Math.PI / 2, pitch };

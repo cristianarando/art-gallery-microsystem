@@ -3,7 +3,7 @@ import BrandFavicons from '../components/BrandFavicons.astro';
 import BrandMark from '../components/BrandMark.astro';
 import { getAndRefreshAdminSession, isUsingDefaultCredentials } from '../lib/auth';
 import { formatBrandDisplayName } from '../lib/brand';
-import { DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD } from '../lib/db';
+import { DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD, isDemoMode } from '../lib/db';
 import {
   getAllArtworks,
   getDashboardStats,
@@ -17,6 +17,7 @@ import '../styles/admin.css';
 
 const session = getAndRefreshAdminSession(Astro.cookies, Astro.request);
 const usingDefaults = isUsingDefaultCredentials();
+const demoMode = isDemoMode();
 const settings = getExhibitionSettings();
 const brandDisplay = formatBrandDisplayName(settings.brand);
 
@@ -24,6 +25,7 @@ const initialAdminData = session
   ? {
       email: session.email,
       isDefaultCredentials: usingDefaults,
+      demoMode,
       artworks: getAllArtworks(),
       exhibitions: listExhibitions(true),
       orders: listOrders(),
@@ -70,12 +72,27 @@ const safeAdminJson = initialAdminData
             editions, promote pieces, and fulfill collector orders.
           </p>
 
-          {usingDefaults && (
-            <div class="dev-hint">
-              Default local credentials active:<br />
-              Email: <strong>{DEFAULT_ADMIN_EMAIL}</strong><br />
-              Password: <strong>{DEFAULT_ADMIN_PASSWORD}</strong>
-            </div>
+          {demoMode ? (
+            usingDefaults ? (
+              <div class="dev-hint">
+                <strong>Live Demo Credentials</strong> (changes reset periodically):<br />
+                Email: <strong>{DEFAULT_ADMIN_EMAIL}</strong><br />
+                Password: <strong>{DEFAULT_ADMIN_PASSWORD}</strong>
+              </div>
+            ) : (
+              <div class="dev-hint">
+                <strong>Live Demo Sandbox</strong> — Data resets periodically in this ephemeral
+                preview environment.
+              </div>
+            )
+          ) : (
+            usingDefaults && (
+              <div class="dev-hint">
+                Default local credentials active:<br />
+                Email: <strong>{DEFAULT_ADMIN_EMAIL}</strong><br />
+                Password: <strong>{DEFAULT_ADMIN_PASSWORD}</strong>
+              </div>
+            )
           )}
 
           <form id="admin-login-form">
@@ -146,14 +163,24 @@ const safeAdminJson = initialAdminData
         </header>
 
         <main class="admin-main">
-          {usingDefaults && (
-            <div class="security-banner" id="default-creds-banner">
+          {demoMode ? (
+            <div class="demo-banner" id="demo-mode-banner">
               <span>
-                Security notice: You are using default admin credentials. Update your password in
-                <strong> Exhibition &amp; Settings</strong> or set <code>ADMIN_PASSWORD</code> in
-                <code>.env</code> before public deployment.
+                <strong>Live Demo Sandbox</strong> — Feel free to edit artworks, test White-Label
+                branding, and explore orders/inquiries. Ephemeral serverless data resets
+                periodically and password changes are disabled.
               </span>
             </div>
+          ) : (
+            usingDefaults && (
+              <div class="security-banner" id="default-creds-banner">
+                <span>
+                  Security notice: You are using default admin credentials. Update your password in
+                  <strong> Exhibition &amp; Settings</strong> or set <code>ADMIN_PASSWORD</code> in
+                  <code>.env</code> before public deployment.
+                </span>
+              </div>
+            )
           )}
 
           <section class="kpi-grid" id="kpi-grid" aria-label="Gallery overview metrics">
@@ -572,6 +599,13 @@ const safeAdminJson = initialAdminData
                   salt).
                 </p>
 
+                {demoMode && (
+                  <p class="demo-lock-note" id="pw-demo-lock">
+                    Password updates are disabled while Live Demo mode is active so shared preview
+                    access remains intact.
+                  </p>
+                )}
+
                 <div class="field">
                   <label for="pw-current">Current Password</label>
                   <input
@@ -580,6 +614,7 @@ const safeAdminJson = initialAdminData
                     name="currentPassword"
                     type="password"
                     required
+                    disabled={demoMode}
                   />
                 </div>
                 <div class="field">
@@ -591,6 +626,7 @@ const safeAdminJson = initialAdminData
                     type="password"
                     minlength="8"
                     required
+                    disabled={demoMode}
                   />
                 </div>
                 <div class="field">
@@ -602,10 +638,13 @@ const safeAdminJson = initialAdminData
                     type="password"
                     minlength="8"
                     required
+                    disabled={demoMode}
                   />
                 </div>
                 <p class="error-msg" id="pw-error" hidden></p>
-                <button type="submit" class="btn btn--primary">UPDATE PASSWORD</button>
+                <button type="submit" class="btn btn--primary" disabled={demoMode}>
+                  UPDATE PASSWORD
+                </button>
               </form>
             </div>
           </section>

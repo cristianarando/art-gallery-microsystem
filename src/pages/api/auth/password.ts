@@ -1,9 +1,20 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin, updateAdminPassword } from '../../../lib/auth';
+import { isDemoMode } from '../../../lib/db';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   const auth = requireAdmin(cookies);
   if ('errorResponse' in auth) return auth.errorResponse;
+
+  if (isDemoMode()) {
+    return new Response(
+      JSON.stringify({ error: 'Password changes are disabled in Live Demo mode.' }),
+      {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' }
+      }
+    );
+  }
 
   let body: { currentPassword?: string; newPassword?: string };
   try {

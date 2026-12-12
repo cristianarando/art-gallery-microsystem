@@ -215,6 +215,38 @@ a {
   flex-wrap: wrap;
 }
 
+.demo-banner {
+  margin-bottom: 20px;
+  padding: 11px 16px;
+  background: #F4EFE4;
+  border: 1px solid #9A7B4F;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.demo-lock-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: #F4EFE4;
+  border: 1px solid #9A7B4F;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.input:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
 /* ==========================================================================
    KPI Strip & Tabs
    ========================================================================== */

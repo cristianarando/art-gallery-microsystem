@@ -18,7 +18,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 export function getGlanceLead(portraitSmall: boolean): number {
-  return portraitSmall ? 3.25 : 2.85;
+  return portraitSmall ? 3.55 : 3.35;
 }
 
 export function buildWalkPath(
@@ -65,7 +65,7 @@ export function sampleContinuousWalkPose(
   portraitSmall: boolean
 ): HallPose {
   const z = clamp(walkZ, path.endZ, path.startZ);
-  const sigma = portraitSmall ? 1.52 : 1.65;
+  const sigma = portraitSmall ? 1.18 : 1.28;
 
   let yawSum = 0;
   let weightSum = 0;
@@ -79,13 +79,13 @@ export function sampleContinuousWalkPose(
   }
 
   // Smooth C² entrance and end-wall settle envelopes
-  const entryEnv = smoothstep(path.startZ + 0.05, path.startZ - 0.95, z);
-  const endEnv = smoothstep(path.endZ - 0.05, path.endZ + 2.1, z);
+  const entryEnv = smoothstep(path.startZ + 0.05, path.startZ - 0.85, z);
+  const endEnv = smoothstep(path.endZ - 0.05, path.endZ + 2.0, z);
   const normalized = weightSum > 1 ? yawSum / weightSum : yawSum;
   const effectiveBias = normalized * entryEnv * endEnv;
 
-  const maxYaw = portraitSmall ? 0.8 : 0.6;
-  const maxLatX = portraitSmall ? 0.22 : 0.28;
+  const maxYaw = portraitSmall ? 0.88 : 0.7;
+  const maxLatX = portraitSmall ? 0.2 : 0.26;
 
   return {
     x: -effectiveBias * maxLatX,

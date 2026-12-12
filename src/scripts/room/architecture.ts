@@ -17,7 +17,7 @@ export function computeHallMetrics(artworkCount: number): HallMetrics {
   const sideCount = artworkCount <= 1 ? 0 : artworkCount - 1;
   const lastSideZ = sideCount > 0 ? -(sideCount - 1) * SIDE_STEP : 0;
   const focalWallZ = lastSideZ - 4.3;
-  const entryZ = sideCount > 0 ? 3.6 : 1.5;
+  const entryZ = sideCount > 0 ? 4.2 : 1.5;
   const backWallZ = entryZ + 3.0;
   const alcoveBackZ = focalWallZ - 5.2;
   const focalWallWidth = 3.8;

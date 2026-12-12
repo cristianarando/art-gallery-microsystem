@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
 
-export const HALL_WIDTH = 7.2;
+export const HALL_WIDTH = 7.4;
 export const HALL_HEIGHT = 4.1;
-export const SIDE_STEP = 2.75;
+export const SIDE_STEP = 2.95;
 export const EYE_Y = 1.68;
 export const TRACK_INSET = 1.25;
 

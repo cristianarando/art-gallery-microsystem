@@ -1,68 +1,91 @@
 ---
 import { calculateArtworkPrice } from '../lib/pricing';
+import {
+  buildArtworkJsonLd,
+  buildExhibitionJsonLd,
+  buildGalleryHomeGraph,
+  getSiteOrigin,
+  slugifyText,
+  toAbsoluteUrl,
+  truncateMeta
+} from '../lib/seo';
 import type { Artwork, Exhibition, ExhibitionSettings } from '../types/gallery';
 import '../styles/global.css';
 
 interface Props {
   artworks: Artwork[];
+  exhibitions?: Exhibition[];
   exhibition: ExhibitionSettings;
   activeExhibition: Exhibition;
+  focusedArtwork?: Artwork | null;
+  hasExhibitionParam?: boolean;
 }
 
-const { artworks, exhibition, activeExhibition } = Astro.props;
+const {
+  artworks,
+  exhibitions = [],
+  exhibition,
+  activeExhibition,
+  focusedArtwork = null,
+  hasExhibitionParam = false
+} = Astro.props;
 
-const firstImage =
+const origin = getSiteOrigin(Astro.site);
+const fallbackImg =
   activeExhibition.coverImage ||
   artworks[0]?.imageUrl ||
   'https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?auto=format&fit=crop&w=850&h=1144&q=85';
 
-const pageTitle = activeExhibition.isPrimary
-  ? exhibition.pageTitle
-  : `${exhibition.brand} Gallery — ${activeExhibition.title}`;
+let canonicalUrl = `${origin}/`;
+let pageTitle = exhibition.pageTitle;
+let metaDescription = truncateMeta(activeExhibition.description || exhibition.description, 158);
+let ogType: 'website' | 'product' | 'article' = 'website';
+let ogImage = toAbsoluteUrl(fallbackImg, origin);
+let ogImageAlt = `${exhibition.brand} Gallery — ${activeExhibition.title}`;
+let structuredData: Record<string, unknown>;
 
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@type': 'ArtGallery',
-  name: `${exhibition.brand} Gallery`,
-  description: exhibition.description,
-  url: Astro.site?.toString() || 'https://aureliagallery.art',
-  event: {
-    '@type': 'ExhibitionEvent',
-    name: activeExhibition.title,
-    description: activeExhibition.description || exhibition.description
-  },
-  hasPart: {
-    '@type': 'ItemList',
-    itemListElement: artworks.map((work, idx) => {
-      const priced = calculateArtworkPrice(work, {});
-      return {
-        '@type': 'ListItem',
-        position: idx + 1,
-        item: {
-          '@type': 'VisualArtwork',
-          name: work.title,
-          creator: {
-            '@type': 'Person',
-            name: work.artist
-          },
-          artMedium: work.medium,
-          dateCreated: String(work.year),
-          image: work.imageUrl,
-          description: work.description,
-          offers: {
-            '@type': 'Offer',
-            price: priced.unitPriceUsd.toFixed(2),
-            priceCurrency: 'USD',
-            availability:
-              work.status === 'sold_out' || work.editionStock <= 0
-                ? 'https://schema.org/OutOfStock'
-                : 'https://schema.org/InStock'
-          }
-        }
-      };
-    })
-  }
-};
+if (focusedArtwork) {
+  canonicalUrl = `${origin}/artwork/${focusedArtwork.slug}`;
+  pageTitle = `${focusedArtwork.title} by ${focusedArtwork.artist} (${focusedArtwork.year}) — ${exhibition.brand} Gallery`;
+  metaDescription = truncateMeta(
+    `${focusedArtwork.artworkType === 'original' ? 'Original 1/1' : 'Archival print'} · ${focusedArtwork.medium}. ${focusedArtwork.description}`,
+    158
+  );
+  ogType = 'product';
+  ogImage = toAbsoluteUrl(focusedArtwork.imageUrl, origin);
+  ogImageAlt = `${focusedArtwork.title} by ${focusedArtwork.artist}`;
+  const artEx = exhibitions.find((e) => e.id === focusedArtwork.exhibitionId) || activeExhibition;
+  structuredData = buildArtworkJsonLd(
+    origin,
+    exhibition,
+    focusedArtwork,
+    artEx,
+    slugifyText(focusedArtwork.artist)
+  );
+} else if (hasExhibitionParam && !activeExhibition.isPrimary) {
+  const exWorks = artworks.filter((a) => a.exhibitionId === activeExhibition.id);
+  canonicalUrl = `${origin}/exhibition/${activeExhibition.slug}`;
+  pageTitle = `${activeExhibition.title}${activeExhibition.season ? ` · ${activeExhibition.season}` : ''} — ${exhibition.brand} Gallery`;
+  metaDescription = truncateMeta(activeExhibition.description || exhibition.description, 158);
+  ogType = 'article';
+  ogImage = toAbsoluteUrl(activeExhibition.coverImage || exWorks[0]?.imageUrl || fallbackImg, origin);
+  ogImageAlt = `${activeExhibition.title} seasonal exhibition`;
+  structuredData = buildExhibitionJsonLd(origin, exhibition, activeExhibition, exWorks);
+} else {
+  structuredData = buildGalleryHomeGraph(
+    origin,
+    exhibition,
+    activeExhibition,
+    exhibitions.length > 0 ? exhibitions : [activeExhibition],
+    artworks
+  );
+}
+
+const focusedPriced = focusedArtwork ? calculateArtworkPrice(focusedArtwork, {}) : null;
+const focusedOos = focusedArtwork
+  ? focusedArtwork.status === 'sold_out' || focusedArtwork.editionStock < 1
+  : false;
+const safeJsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
@@ -71,15 +94,38 @@ const structuredData = {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{pageTitle}</title>
-    <meta name="description" content={activeExhibition.description || exhibition.description} />
-    <link rel="canonical" href={Astro.site?.toString() || 'https://aureliagallery.art'} />
-    <meta property="og:type" content="website" />
+    <meta name="description" content={metaDescription} />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={canonicalUrl} />
+    <link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content={`${exhibition.brand} Gallery`} />
     <meta property="og:title" content={pageTitle} />
-    <meta property="og:description" content={activeExhibition.description || exhibition.description} />
-    <meta property="og:image" content={firstImage} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    {ogType === 'product' && focusedPriced && (
+      <Fragment>
+        <meta property="product:price:amount" content={focusedPriced.unitPriceUsd.toFixed(2)} />
+        <meta property="product:price:currency" content="USD" />
+        <meta property="product:availability" content={focusedOos ? 'out of stock' : 'in stock'} />
+      </Fragment>
+    )}
+
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
-    <meta name="twitter:description" content={activeExhibition.description || exhibition.description} />
+    <meta name="twitter:description" content={metaDescription} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <meta name="theme-color" content="#F4F2EE" />
     <link
       rel="icon"
@@ -92,7 +138,7 @@ const structuredData = {
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    <script type="application/ld+json" set:html={safeJsonLd} />
   </head>
   <body class={exhibition.promoBannerEnabled && exhibition.promoBannerText ? 'has-promo' : ''}>
     <slot />

@@ -1,5 +1,6 @@
 ---
 import { calculateArtworkPrice, formatMoney } from '../lib/pricing';
+import { slugifyText } from '../lib/seo';
 import type { Artwork, Exhibition } from '../types/gallery';
 
 interface Props {
@@ -109,8 +110,14 @@ const hasMultipleExhibitions = exhibitions.length > 1;
             )}
           </div>
           <div class="art-card__body">
-            <h3 class="art-card__title">{work.title}</h3>
-            <p class="art-card__artist">{work.artist}</p>
+            <h3 class="art-card__title">
+              <a href={`/artwork/${work.slug}`} class="art-card__link">{work.title}</a>
+            </h3>
+            <p class="art-card__artist">
+              <a href={`/artist/${slugifyText(work.artist)}`} class="art-card__artist-link">
+                {work.artist}
+              </a>
+            </p>
             <div class="art-card__footer">
               <p class="art-card__price">
                 <span>{formatMoney(priced.unitPriceUsd)}</span>
@@ -142,5 +149,19 @@ const hasMultipleExhibitions = exhibitions.length > 1;
         </article>
       ))}
     </div>
+
+    <nav class="list__seo-footer" aria-label="Curatorial directories">
+      <a href="/exhibitions">Exhibition Archive</a>
+      <span aria-hidden="true">·</span>
+      <a href="/artists">Represented Artists</a>
+      {exhibitions.map((ex) => (
+        <Fragment>
+          <span aria-hidden="true">·</span>
+          <a href={`/exhibition/${ex.slug}`}>{ex.title}</a>
+        </Fragment>
+      ))}
+      <span aria-hidden="true">·</span>
+      <a href="/sitemap.xml">Sitemap</a>
+    </nav>
   </div>
 </section>

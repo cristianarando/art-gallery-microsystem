@@ -11,6 +11,7 @@ import BagDrawer from '../components/BagDrawer.astro';
 import UtilityModal from '../components/UtilityModal.astro';
 
 const exhibitionParam = Astro.url.searchParams.get('exhibition');
+const workParam = Astro.url.searchParams.get('work');
 const session = getAndRefreshAdminSession(Astro.cookies, Astro.request);
 const adminSession: AdminSessionInfo = {
   authenticated: Boolean(session),
@@ -20,13 +21,19 @@ const catalog = {
   ...getPublicCatalog(exhibitionParam),
   adminSession
 };
+const focusedArtwork = workParam
+  ? catalog.artworks.find((w) => w.slug === workParam) ?? null
+  : null;
 const safeInitialJson = JSON.stringify(catalog).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout
   artworks={catalog.artworks}
+  exhibitions={catalog.exhibitions}
   exhibition={catalog.exhibition}
   activeExhibition={catalog.activeExhibition}
+  focusedArtwork={focusedArtwork}
+  hasExhibitionParam={Boolean(exhibitionParam)}
 >
   <Navbar exhibition={catalog.exhibition} adminSession={adminSession} />
   <GalleryOverlay

@@ -32,6 +32,7 @@ import {
   getDefaultPricingOptions,
   normalizeLineOptionsForArtwork
 } from '../lib/pricing';
+import { slugifyText } from '../lib/seo';
 import type {
   AdminSessionInfo,
   Artwork,
@@ -1713,8 +1714,12 @@ function renderCatalogGrid(): void {
             ${badges ? `<div class="art-card__badges">${badges}</div>` : ''}
           </div>
           <div class="art-card__body">
-            <h3 class="art-card__title">${escapeHtml(work.title)}</h3>
-            <p class="art-card__artist">${escapeHtml(work.artist)}</p>
+            <h3 class="art-card__title">
+              <a href="/artwork/${escapeHtml(work.slug)}" class="art-card__link">${escapeHtml(work.title)}</a>
+            </h3>
+            <p class="art-card__artist">
+              <a href="/artist/${escapeHtml(slugifyText(work.artist))}" class="art-card__artist-link">${escapeHtml(work.artist)}</a>
+            </p>
             <div class="art-card__footer">
               <p class="art-card__price">
                 <span>${formatMoney(priced.unitPriceUsd)}</span>
@@ -1837,6 +1842,17 @@ document.addEventListener('click', (e) => {
       addArtworkToBag(work, getDefaultPricingOptions(), 1, true);
     }
     return;
+  }
+
+  const artistAnchor = (e.target as HTMLElement).closest<HTMLAnchorElement>('.art-card__artist-link');
+  if (artistAnchor) {
+    return;
+  }
+
+  const workAnchor = (e.target as HTMLElement).closest<HTMLAnchorElement>('.art-card__link');
+  if (workAnchor) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
   }
 
   const card = (e.target as HTMLElement).closest<HTMLElement>('.art-card[data-open-id]');
@@ -3170,8 +3186,30 @@ function startIntro(): void {
   introActive = true;
 }
 
+const initialParams = new URLSearchParams(window.location.search);
+const initialWorkSlug = initialParams.get('work');
+const initialFocusSlug = initialParams.get('focus');
+const initialQuery = initialParams.get('q');
+
 const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
-Promise.all([fontsReady, initialTextureLoad]).then(startIntro);
+Promise.all([fontsReady, initialTextureLoad]).then(() => {
+  startIntro();
+  if (
+    initialFocusSlug &&
+    !initialWorkSlug &&
+    !initialQuery &&
+    initialParams.get('view') !== 'list'
+  ) {
+    const focusWork = findArtworkBySlug(initialFocusSlug);
+    const focusTargetSlot = focusWork
+      ? hangings.slots.find((s) => s.artworkId === focusWork.id)
+      : undefined;
+    if (focusTargetSlot) {
+      introActive = false;
+      focusSlot(focusTargetSlot);
+    }
+  }
+});
 window.setTimeout(startIntro, 3500);
 
 syncRoomThemeClasses();
@@ -3181,12 +3219,14 @@ persistSaved();
 renderCollectionPills();
 renderFilterPills();
 
-const initialParams = new URLSearchParams(window.location.search);
-const initialWorkSlug = initialParams.get('work');
 if (initialWorkSlug) {
   const found = findArtworkBySlug(initialWorkSlug);
   if (found) openArtworkPage(found.id, undefined, true);
-} else if (initialParams.get('view') === 'list') {
+} else if (initialParams.get('view') === 'list' || initialQuery) {
+  if (initialQuery) {
+    listSearch = initialQuery;
+    listSearchInput.value = initialQuery;
+  }
   openListView(true);
 }
 

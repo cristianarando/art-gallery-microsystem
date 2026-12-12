@@ -30,7 +30,20 @@ export function slugifyText(value: string): string {
 export function getSiteOrigin(site?: URL | string): string {
   const envOrigin =
     typeof process !== 'undefined' && process.env?.SITE_URL ? process.env.SITE_URL.trim() : '';
-  const raw = envOrigin || (site ? String(site) : FALLBACK_SITE_ORIGIN);
+  if (envOrigin) {
+    return envOrigin.replace(/\/+$/, '');
+  }
+
+  const vercelHost =
+    typeof process !== 'undefined'
+      ? (process.env?.VERCEL_PROJECT_PRODUCTION_URL || process.env?.VERCEL_URL || '').trim()
+      : '';
+  if (vercelHost) {
+    const normalized = vercelHost.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    return `https://${normalized}`;
+  }
+
+  const raw = site ? String(site) : FALLBACK_SITE_ORIGIN;
   return raw.replace(/\/+$/, '');
 }
 

@@ -1,12 +1,16 @@
 import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
+import vercel from '@astrojs/vercel';
+
+const isVercelBuild =
+  process.env.VERCEL === '1' ||
+  process.env.VERCEL === 'true' ||
+  process.env.ASTRO_ADAPTER === 'vercel';
 
 export default defineConfig({
   site: 'https://aureliagallery.art',
   output: 'server',
-  adapter: node({
-    mode: 'standalone'
-  }),
+  adapter: isVercelBuild ? vercel() : node({ mode: 'standalone' }),
   trailingSlash: 'ignore',
   security: {
     checkOrigin: false

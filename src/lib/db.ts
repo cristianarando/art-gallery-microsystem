@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -12,10 +13,31 @@ import {
 export const DEFAULT_ADMIN_EMAIL = 'admin@aureliagallery.art';
 export const DEFAULT_ADMIN_PASSWORD = 'AureliaAdmin2026!';
 
+export function isVercelRuntime(): boolean {
+  return (
+    process.env.VERCEL === '1' ||
+    process.env.VERCEL === 'true' ||
+    Boolean(process.env.VERCEL_ENV)
+  );
+}
+
+export function isDemoMode(): boolean {
+  const raw = process.env.DEMO_MODE?.trim().toLowerCase();
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  return isVercelRuntime();
+}
+
+export function getRuntimeDataDir(): string {
+  return isVercelRuntime()
+    ? path.join(os.tmpdir(), 'art-gallery-demo')
+    : path.resolve(process.cwd(), 'data');
+}
+
 export function getDatabasePath(): string {
   return process.env.DATABASE_PATH
     ? path.resolve(process.env.DATABASE_PATH)
-    : path.resolve(process.cwd(), 'data', 'gallery.sqlite');
+    : path.join(getRuntimeDataDir(), 'gallery.sqlite');
 }
 
 export function getSessionSecretPath(): string {
@@ -25,7 +47,7 @@ export function getSessionSecretPath(): string {
 export function getUploadsDir(): string {
   return process.env.UPLOADS_DIR
     ? path.resolve(process.env.UPLOADS_DIR)
-    : path.resolve(process.cwd(), 'data', 'uploads');
+    : path.join(getRuntimeDataDir(), 'uploads');
 }
 
 export function hashPassword(password: string, existingSalt?: string): { hash: string; salt: string } {
@@ -93,8 +115,9 @@ function ensureExhibitionSettingsColumns(db: DatabaseSync): void {
 }
 
 function initSchemaAndSeed(db: DatabaseSync): void {
+  const journalMode = isVercelRuntime() ? 'DELETE' : 'WAL';
   db.exec(`
-    PRAGMA journal_mode = WAL;
+    PRAGMA journal_mode = ${journalMode};
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
 

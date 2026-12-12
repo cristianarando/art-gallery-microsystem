@@ -8,6 +8,7 @@ import {
   getDb,
   getSessionSecretPath,
   hashPassword,
+  isDemoMode,
   verifyPassword
 } from './db';
 
@@ -39,6 +40,14 @@ function getSessionSecret(): string {
     return process.env.SESSION_SECRET;
   }
   if (cachedSessionSecret) return cachedSessionSecret;
+
+  if (isDemoMode()) {
+    const demoSeed = `gallery-demo-session:${
+      process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'local-demo'
+    }:${process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD}`;
+    cachedSessionSecret = crypto.createHash('sha256').update(demoSeed).digest('hex');
+    return cachedSessionSecret;
+  }
 
   const secretFilePath = getSessionSecretPath();
   try {

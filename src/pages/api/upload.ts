@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '../../lib/auth';
-import { getUploadsDir } from '../../lib/db';
+import { getUploadsDir, isVercelRuntime } from '../../lib/db';
 
-const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
+const VERCEL_MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB on Vercel (under 4.5 MB body limit)
+const PERSISTENT_MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB local / VPS
 
 function detectImageExtension(buf: Uint8Array, mime: string): string | null {
   if (buf.length < 12) return null;
@@ -68,9 +69,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     });
   }
 
-  if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
+  const isVercel = isVercelRuntime();
+  const maxFileBytes = isVercel ? VERCEL_MAX_FILE_BYTES : PERSISTENT_MAX_FILE_BYTES;
+  if (file.size <= 0 || file.size > maxFileBytes) {
     return new Response(
-      JSON.stringify({ error: 'Image must be between 1 byte and 8 MB.' }),
+      JSON.stringify({
+        error: `Image must be between 1 byte and ${isVercel ? 4 : 8} MB.`
+      }),
       {
         status: 400,
         headers: { 'Content-Type': 'application/json' }

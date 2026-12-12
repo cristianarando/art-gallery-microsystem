@@ -632,6 +632,23 @@ export function updateExhibitionSettings(
   const current = getExhibitionSettings();
   const db = getDb();
 
+  const nextBrand = patch.brand !== undefined ? patch.brand.trim() || current.brand : current.brand;
+  let nextPageTitle =
+    patch.pageTitle !== undefined ? patch.pageTitle.trim() : current.pageTitle;
+  let nextDescription =
+    patch.description !== undefined ? patch.description.trim() : current.description;
+
+  if (nextBrand !== current.brand) {
+    const oldDisplay = formatBrandDisplayName(current.brand);
+    const newDisplay = formatBrandDisplayName(nextBrand);
+    if (oldDisplay && (patch.pageTitle === undefined || nextPageTitle === current.pageTitle)) {
+      nextPageTitle = nextPageTitle.replaceAll(oldDisplay, newDisplay);
+    }
+    if (oldDisplay && (patch.description === undefined || nextDescription === current.description)) {
+      nextDescription = nextDescription.replaceAll(oldDisplay, newDisplay);
+    }
+  }
+
   db.exec('BEGIN IMMEDIATE');
   try {
     db.prepare(
@@ -655,15 +672,15 @@ export function updateExhibitionSettings(
         updated_at = CURRENT_TIMESTAMP
       WHERE id = 1`
     ).run(
-      patch.brand !== undefined ? patch.brand.trim() || current.brand : current.brand,
+      nextBrand,
       patch.logoUrl !== undefined ? patch.logoUrl.trim() : current.logoUrl,
       patch.faviconUrl !== undefined ? patch.faviconUrl.trim() : current.faviconUrl,
       patch.ogImageUrl !== undefined ? patch.ogImageUrl.trim() : current.ogImageUrl,
       patch.title !== undefined ? patch.title.trim() : current.title,
-      patch.pageTitle !== undefined ? patch.pageTitle.trim() : current.pageTitle,
+      nextPageTitle,
       patch.kicker !== undefined ? patch.kicker.trim() : current.kicker,
       patch.cta !== undefined ? patch.cta.trim() : current.cta,
-      patch.description !== undefined ? patch.description.trim() : current.description,
+      nextDescription,
       (patch.promoBannerEnabled !== undefined
         ? patch.promoBannerEnabled
         : current.promoBannerEnabled)

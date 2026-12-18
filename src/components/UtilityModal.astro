@@ -1,4 +1,6 @@
 ---
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 ---
 
 <div class="modal-backdrop" id="utility-modal" aria-hidden="true">
@@ -16,7 +18,7 @@
     Close ×
   </button>
   <figure class="lightbox-stage">
-    <img id="lightbox-img" src="" alt="" crossorigin="anonymous" />
+    <img id="lightbox-img" src={TRANSPARENT_PIXEL} alt="Artwork high-resolution preview" crossorigin="anonymous" />
     <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
   </figure>
 </div>

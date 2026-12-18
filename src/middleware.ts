@@ -60,8 +60,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const pathname = url.pathname;
   const isApi = pathname.startsWith('/api/');
   const isUploads = pathname.startsWith('/api/uploads/');
+  const isVercelPreview = process.env.VERCEL_ENV === 'preview';
 
-  if (pathname.startsWith('/admin') || (isApi && !isUploads)) {
+  if (isVercelPreview || pathname.startsWith('/admin') || (isApi && !isUploads)) {
     headers.set('X-Robots-Tag', 'noindex, nofollow');
   } else if (method === 'GET' && response.status === 200 && isPublicSeoPagePath(pathname)) {
     if (!headers.has('Cache-Control')) {

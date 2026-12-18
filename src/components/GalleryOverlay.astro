@@ -11,6 +11,8 @@ const { exhibition, activeExhibition, exhibitions } = Astro.props;
 const displayTitle = activeExhibition.title || exhibition.title;
 const displayKicker = activeExhibition.season || activeExhibition.kicker || exhibition.kicker;
 const hasMultipleExhibitions = exhibitions.length > 1;
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 ---
 
 <main id="gallery" aria-label="3D Curved Art Gallery Viewing Room">
@@ -151,5 +153,5 @@ const hasMultipleExhibitions = exhibitions.length > 1;
 
 <div id="pill" aria-hidden="true">VIEW WORK</div>
 <div id="flyer" aria-hidden="true">
-  <img id="flyer-img" src="" alt="" crossorigin="anonymous" />
+  <img id="flyer-img" src={TRANSPARENT_PIXEL} alt="" aria-hidden="true" crossorigin="anonymous" />
 </div>

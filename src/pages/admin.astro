@@ -20,6 +20,8 @@ const usingDefaults = isUsingDefaultCredentials();
 const demoMode = isDemoMode();
 const settings = getExhibitionSettings();
 const brandDisplay = formatBrandDisplayName(settings.brand);
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const initialAdminData = session
   ? {
@@ -665,7 +667,7 @@ const safeAdminJson = initialAdminData
                 <div class="editor-grid">
                   <div>
                     <div class="upload-zone" id="upload-zone">
-                      <img id="ed-preview" class="upload-preview" src="" alt="Artwork preview" />
+                      <img id="ed-preview" class="upload-preview" src={TRANSPARENT_PIXEL} alt="Artwork preview" />
                       <input type="file" id="ed-file-input" accept="image/*" hidden />
                       <span class="mono upload-zone__hint">
                         Tap to upload photo or choose from library
@@ -840,7 +842,7 @@ const safeAdminJson = initialAdminData
                 <div class="editor-grid">
                   <div>
                     <div class="upload-zone" id="ex-upload-zone">
-                      <img id="ex-preview" class="upload-preview" src="" alt="Exhibition cover" />
+                      <img id="ex-preview" class="upload-preview" src={TRANSPARENT_PIXEL} alt="Exhibition cover" />
                       <input type="file" id="ex-file-input" accept="image/*" hidden />
                       <span class="mono upload-zone__hint">
                         Tap to upload cover or choose from library

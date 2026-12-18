@@ -14,6 +14,8 @@ interface Props {
 
 const { brand = 'Gallery' } = Astro.props;
 const brandDisplay = formatBrandDisplayName(brand);
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 ---
 
 <section id="page" aria-hidden="true" aria-label="Artwork product page">
@@ -39,7 +41,13 @@ const brandDisplay = formatBrandDisplayName(brand);
     <div class="page__grid">
       <div class="page__left">
         <div class="page__art-box is-frame-unframed" id="detail-art-box">
-          <img id="detail-img" class="page__art-img" src="" alt="" crossorigin="anonymous" />
+          <img
+            id="detail-img"
+            class="page__art-img"
+            src={TRANSPARENT_PIXEL}
+            alt="Selected artwork preview"
+            crossorigin="anonymous"
+          />
           <div class="zoom-lens" id="detail-zoom-lens" aria-hidden="true"></div>
           <button
             type="button"
@@ -206,8 +214,9 @@ const brandDisplay = formatBrandDisplayName(brand);
                           : ''
                     }`}
                     data-frame-thumb
-                    src=""
+                    src={TRANSPARENT_PIXEL}
                     alt=""
+                    aria-hidden="true"
                     crossorigin="anonymous"
                   />
                   <div class="frame-chip__meta">

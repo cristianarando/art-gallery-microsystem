@@ -186,6 +186,10 @@ function buildArtworkProductOffer(
     seller: { '@id': `${origin}/#organization` },
     shippingDetails: {
       '@type': 'OfferShippingDetails',
+      shippingDestination: {
+        '@type': 'DefinedRegion',
+        addressCountry: 'US'
+      },
       shippingRate: {
         '@type': 'MonetaryAmount',
         value: shippingCost.toFixed(2),
@@ -207,14 +211,76 @@ function buildArtworkProductOffer(
         }
       }
     },
-    hasMerchantReturnPolicy: {
-      '@type': 'MerchantReturnPolicy',
-      returnPolicyCategory:
-        artwork.artworkType === 'original'
-          ? 'https://schema.org/MerchantReturnNotPermitted'
-          : 'https://schema.org/MerchantReturnFiniteReturnWindow',
-      merchantReturnDays: artwork.artworkType === 'original' ? undefined : 30
-    }
+    hasMerchantReturnPolicy:
+      artwork.artworkType === 'original'
+        ? {
+            '@type': 'MerchantReturnPolicy',
+            applicableCountry: 'US',
+            returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted'
+          }
+        : {
+            '@type': 'MerchantReturnPolicy',
+            applicableCountry: 'US',
+            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+            merchantReturnDays: 30,
+            returnMethod: 'https://schema.org/ReturnByMail',
+            returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility'
+          }
+  };
+}
+
+function deriveExhibitionDates(exhibition: Exhibition): { startDate: string; endDate: string } {
+  const season = exhibition.season || '';
+  const yearMatch = season.match(/\b(20\d{2})\b/);
+  const createdIso = toIsoDate(exhibition.createdAt);
+  const year = yearMatch ? Number(yearMatch[1]) : Number(createdIso.slice(0, 4)) || new Date().getUTCFullYear();
+
+  if (/spring|primavera/i.test(season)) {
+    return { startDate: `${year}-03-20`, endDate: `${year}-06-20` };
+  }
+  if (/summer|verano/i.test(season)) {
+    return { startDate: `${year}-06-21`, endDate: `${year}-09-21` };
+  }
+  if (/autumn|fall|otoño|otono/i.test(season)) {
+    return { startDate: `${year}-09-22`, endDate: `${year}-12-20` };
+  }
+  if (/winter|invierno/i.test(season)) {
+    return { startDate: `${year}-01-01`, endDate: `${year}-03-20` };
+  }
+
+  const startMs = Date.parse(createdIso);
+  const safeStart = Number.isNaN(startMs) ? new Date() : new Date(startMs);
+  const endDateObj = new Date(safeStart.getTime() + 90 * 24 * 60 * 60 * 1000);
+  return {
+    startDate: safeStart.toISOString().slice(0, 10),
+    endDate: endDateObj.toISOString().slice(0, 10)
+  };
+}
+
+function buildExhibitionEventNode(
+  origin: string,
+  settings: ExhibitionSettings,
+  exhibition: Exhibition,
+  fallbackImage?: string
+): Record<string, unknown> {
+  const url = `${origin}/exhibition/${exhibition.slug}`;
+  const { startDate, endDate } = deriveExhibitionDates(exhibition);
+  return {
+    '@type': 'ExhibitionEvent',
+    '@id': `${url}#event`,
+    name: exhibition.title,
+    description: exhibition.description || settings.description,
+    url,
+    image: toAbsoluteUrl(exhibition.coverImage || fallbackImage || '', origin),
+    startDate,
+    endDate,
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+    location: {
+      '@type': 'VirtualLocation',
+      url
+    },
+    organizer: { '@id': `${origin}/#organization` }
   };
 }
 
@@ -259,20 +325,7 @@ export function buildGalleryHomeGraph(
     '@graph': [
       buildOrganizationNode(origin, settings, fallbackCover),
       buildWebsiteNode(origin, settings),
-      {
-        '@type': 'ExhibitionEvent',
-        '@id': `${origin}/exhibition/${activeExhibition.slug}#event`,
-        name: activeExhibition.title,
-        description: activeExhibition.description || settings.description,
-        url: `${origin}/exhibition/${activeExhibition.slug}`,
-        image: toAbsoluteUrl(activeExhibition.coverImage || artworks[0]?.imageUrl || '', origin),
-        eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
-        location: {
-          '@type': 'VirtualLocation',
-          url: `${origin}/exhibition/${activeExhibition.slug}`
-        },
-        organizer: { '@id': `${origin}/#organization` }
-      },
+      buildExhibitionEventNode(origin, settings, activeExhibition, artworks[0]?.imageUrl),
       {
         '@type': 'ItemList',
         name: `${brandName} Curated Artworks`,
@@ -303,7 +356,7 @@ export function buildGalleryHomeGraph(
         name: `${brandName} Seasonal Exhibitions`,
         url: `${origin}/exhibitions`,
         hasPart: exhibitions.map((ex) => ({
-          '@type': 'ExhibitionEvent',
+          '@type': 'CollectionPage',
           name: ex.title,
           url: `${origin}/exhibition/${ex.slug}`
         }))
@@ -399,19 +452,7 @@ export function buildExhibitionJsonLd(
         description: exhibition.description || settings.description,
         isPartOf: { '@id': `${origin}/#website` }
       },
-      {
-        '@type': 'ExhibitionEvent',
-        name: exhibition.title,
-        description: exhibition.description || settings.description,
-        url,
-        image: toAbsoluteUrl(exhibition.coverImage || artworks[0]?.imageUrl || '', origin),
-        eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
-        location: {
-          '@type': 'VirtualLocation',
-          url
-        },
-        organizer: { '@id': `${origin}/#organization` }
-      },
+      buildExhibitionEventNode(origin, settings, exhibition, artworks[0]?.imageUrl),
       {
         '@type': 'ItemList',
         numberOfItems: artworks.length,

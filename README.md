@@ -2,6 +2,9 @@
 
 A white-label contemporary art gallery and collector storefront built with **Astro 5 SSR**, **Three.js**, and **SQLite (`node:sqlite`)**. It pairs an architectural 3D viewing room (*Chelsea White-Cube* with **Daylight** and **Nocturne** lighting) with crawlable SSR SEO pages, single-currency **USD** concierge checkout via **Email & WhatsApp**, and a fully responsive **Curator Admin Studio** to manage artworks, seasonal exhibitions, orders, inquiries, and complete brand identity without editing code.
 
+> **Live Demo:** [https://art-gallery-microsystem.vercel.app](https://art-gallery-microsystem.vercel.app) · **Curator Admin:** [https://art-gallery-microsystem.vercel.app/admin](https://art-gallery-microsystem.vercel.app/admin)  
+> Ephemeral serverless sandbox on Vercel (`DEMO_MODE=true`, `/tmp` SQLite, zero external database required).
+
 ![Chelsea White-Cube 3D Viewing Room in Daylight mode](docs/screenshots/gallery-daylight-3d.png)
 
 ---
